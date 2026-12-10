@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Plantilla: copia este archivo a ~/Library/LaunchAgents/ y cambia
+     TU_USUARIO y TU_CORREO_DE_OVERCAST. Esa copia queda solo en tu Mac. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.misPodcasts.sincronizar</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>/Users/TU_USUARIO/mis-podcasts/sincronizar_overcast.py</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>OVERCAST_EMAIL</key>
+    <string>TU_CORREO_DE_OVERCAST</string>
+  </dict>
+  <!-- Cada 6 horas (21600 s). No lo bajes mucho: Overcast limita las exportaciones. -->
+  <key>StartInterval</key>
+  <integer>21600</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/mis-podcasts-sync.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/mis-podcasts-sync.log</string>
+</dict>
+</plist>

@@ -1,0 +1,434 @@
+{
+  "listas": [
+    {
+      "nombre": "Noticias",
+      "archivo": "noticias.xml",
+      "podcasts": [
+        {
+          "titulo": "Ampliando el debate",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1149684_filtro_1.xml"
+        },
+        {
+          "titulo": "Carne Cruda Podcast",
+          "feed": "https://feeds.megaphone.fm/LAMQUINABLANDAPRODUCCIONESSL1664509583"
+        },
+        {
+          "titulo": "Economía directa",
+          "feed": "https://feeds.ivoox.com/feed_fg_f130951_filtro_1.xml"
+        },
+        {
+          "titulo": "El Salto Radio",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1922056_filtro_1.xml"
+        },
+        {
+          "titulo": "La Base",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11877708_filtro_1.xml"
+        },
+        {
+          "titulo": "La Internacional",
+          "feed": "https://www.primaverasound.com/radio/shows/la-internacional?action=rss"
+        },
+        {
+          "titulo": "Monólogo de Alsina",
+          "feed": "https://www.ondacero.es/rss/podcast/triton/mount/ATRESMEDIA_MAS_DE_UNO_MONOLOGO_DE_ALSINA_AOD_P/origin/fastly"
+        },
+        {
+          "titulo": "No Obstante",
+          "feed": "https://feeds.megaphone.fm/HOT4508221137"
+        },
+        {
+          "titulo": "Observador Global Podcast",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11640122_filtro_1.xml"
+        },
+        {
+          "titulo": "Podcast de la contratertulia",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1250457_filtro_1.xml"
+        },
+        {
+          "titulo": "POPULAR FRONT",
+          "feed": "https://rss.pdrl.fm/dbf9aa/feeds.libsyn.com/118911/rss/?redirect=false"
+        },
+        {
+          "titulo": "Quieto todo el mundo",
+          "feed": "https://anchor.fm/s/10665ca3c/podcast/rss"
+        },
+        {
+          "titulo": "Todo Concostrina",
+          "feed": "https://fapi-top.prisasd.com/podcast/playser/cualquier_tiempo_pasado_fue_anterior/itunestfp/podcast.xml"
+        },
+        {
+          "titulo": "Un tema Al día",
+          "feed": "https://www.omnycontent.com/d/playlist/554539c9-b3b2-431a-9f3a-ada4006d04a0/fdb7ac24-1c3a-4a0d-b03b-ada400b2e7a1/161b26db-5f85-42a9-abc8-ada6008a528b/podcast.rss"
+        }
+      ]
+    },
+    {
+      "nombre": "Cultura",
+      "archivo": "cultura.xml",
+      "podcasts": [
+        {
+          "titulo": "* terror añadido",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11934177_filtro_1.xml"
+        },
+        {
+          "titulo": "A la luz del pensar",
+          "feed": "http://www.rtve.es/api/programas/168250/audios.rss"
+        },
+        {
+          "titulo": "Arpa Talks",
+          "feed": "https://anchor.fm/s/35b984c8/podcast/rss"
+        },
+        {
+          "titulo": "Catástrofe ultravioleta",
+          "feed": "https://www.omnycontent.com/d/playlist/554539c9-b3b2-431a-9f3a-ada4006d04a0/d422d26a-b8b3-4c1f-b507-b2e20117a99d/d1a34000-0d86-4257-b229-b2e20117a9b8/podcast.rss"
+        },
+        {
+          "titulo": "Coffee Break: Señal y Ruido",
+          "feed": "https://feeds.acast.com/public/shows/69c0f7587878605e1161547d"
+        },
+        {
+          "titulo": "Derroteros",
+          "feed": "https://feeds.megaphone.fm/LAMQUINABLANDAPRODUCCIONESSL1581676430"
+        },
+        {
+          "titulo": "ECOS",
+          "feed": "https://www.omnycontent.com/d/playlist/2446592a-b80e-4d28-a4fd-ae4c0140ac11/31b7e0ac-9695-4b43-8556-af4600fcbdc1/7eae9f7d-3e87-4c9b-a7db-af4600fd76fc/podcast.rss"
+        },
+        {
+          "titulo": "El Abrazo del Oso Podcast",
+          "feed": "https://feeds.ivoox.com/feed_fg_f13737_filtro_1.xml"
+        },
+        {
+          "titulo": "Emisiones Subterráneas",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11498035_filtro_1.xml"
+        },
+        {
+          "titulo": "La mecánica del caracol",
+          "feed": "https://guau.eus/series/1447/rss.xml"
+        },
+        {
+          "titulo": "La trama",
+          "feed": "https://www.omnycontent.com/d/playlist/554539c9-b3b2-431a-9f3a-ada4006d04a0/c2166ade-bd8d-4e27-b8e0-b2ea00cc2b31/44be70fe-9a21-4521-a04a-b2ea00cc301a/podcast.rss"
+        },
+        {
+          "titulo": "Las Raras",
+          "feed": "https://rss.libsyn.com/shows/571675/destinations/4946660.xml"
+        },
+        {
+          "titulo": "Librería Traficantes de Sueños",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1169887_filtro_1.xml"
+        },
+        {
+          "titulo": "Mi Vieja Quería un Abogado - Un podcast de sociología",
+          "feed": "https://anchor.fm/s/10ca01d8/podcast/rss"
+        },
+        {
+          "titulo": "No es el fin del mundo",
+          "feed": "https://feeds.megaphone.fm/EOM2256929256"
+        },
+        {
+          "titulo": "Podcast Linterna de Diogenes",
+          "feed": "https://feeds.ivoox.com/feed_fg_f136870_filtro_1.xml"
+        },
+        {
+          "titulo": "Punzadas Sonoras",
+          "feed": "https://feeds.megaphone.fm/PMSL3601016455"
+        },
+        {
+          "titulo": "Solaris",
+          "feed": "https://www.omnycontent.com/d/playlist/2446592a-b80e-4d28-a4fd-ae4c0140ac11/2921567e-f175-4de4-a516-aea9010bf4de/023719ed-f781-4e05-b230-aea9010bf4f5/podcast.rss"
+        },
+        {
+          "titulo": "Todopoderosos",
+          "feed": "https://feeds.feedburner.com/Todopoderosos"
+        },
+        {
+          "titulo": "Working Class History",
+          "feed": "https://www.spreaker.com/show/5711490/episodes/feed"
+        }
+      ]
+    },
+    {
+      "nombre": "Música",
+      "archivo": "musica.xml",
+      "podcasts": [
+        {
+          "titulo": "Club Carter Radio",
+          "feed": "https://feeds.soundcloud.com/users/soundcloud:users:259875058/sounds.rss"
+        },
+        {
+          "titulo": "Côté Club",
+          "feed": "http://radiofrance-podcast.net/podcast09/rss_20635.xml"
+        },
+        {
+          "titulo": "Dark Day Escape Pod with Robin Crutchfield",
+          "feed": "https://radio.securenetsystems.net/dx/podcast_rss.cfm?stationCallSign=LUXOOD&chId=307"
+        },
+        {
+          "titulo": "El Destripador De Discos",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1438626_filtro_1.xml"
+        },
+        {
+          "titulo": "El sótano",
+          "feed": "https://api.rtve.es/api/programas/22331/audios.rss"
+        },
+        {
+          "titulo": "Eldorado",
+          "feed": "https://ouest-track.com/rss-feed-7-200"
+        },
+        {
+          "titulo": "Internet Archive",
+          "feed": "https://feeds.feedburner.com/archive/5nyrjMyubky"
+        },
+        {
+          "titulo": "Intoxica! Radio with Howie Pyro",
+          "feed": "https://radio.securenetsystems.net/dx/podcast_rss.cfm?stationCallSign=LUXOOD&chId=313"
+        },
+        {
+          "titulo": "K.A.O.S. A-Go-Go with Agent Kari",
+          "feed": "https://radio.securenetsystems.net/dx/podcast_rss.cfm?stationCallSign=LUXOOD&chId=314"
+        },
+        {
+          "titulo": "Lenguaje Abierto",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1470483_filtro_1.xml"
+        },
+        {
+          "titulo": "Little Steven's Underground Garage - Coolest Conversations",
+          "feed": "https://audioboom.com/channels/4992859.rss"
+        },
+        {
+          "titulo": "Maximum Rocknroll Radio",
+          "feed": "https://www.maximumrocknroll.com/cat/mrr-radio/mrr-radio-podcast/feed/"
+        },
+        {
+          "titulo": "NTS Latest",
+          "feed": "https://feeds.soundcloud.com/users/soundcloud:users:995897410/sounds.rss"
+        },
+        {
+          "titulo": "Podcast Diez Pulgadas",
+          "feed": "https://feeds.ivoox.com/feed_fg_f127793_filtro_1.xml"
+        },
+        {
+          "titulo": "ROCK A LA CASBAH",
+          "feed": "https://feeds.soundcloud.com/users/soundcloud:users:4080116/sounds.rss"
+        },
+        {
+          "titulo": "The Vinegar Sessions",
+          "feed": "https://www.ivoox.com/the-vinegar-sessions_fg_f1926999_filtro_1.xml"
+        }
+      ]
+    },
+    {
+      "nombre": "This is the End",
+      "archivo": "this-is-the-end.xml",
+      "podcasts": [
+        {
+          "titulo": "Aquí hay dragones",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1576365_filtro_1.xml"
+        },
+        {
+          "titulo": "Blum (Español)",
+          "feed": "https://www.spreaker.com/show/5580080/episodes/feed"
+        },
+        {
+          "titulo": "Caso 63",
+          "feed": "https://feeds.megaphone.fm/GLT1944784313"
+        },
+        {
+          "titulo": "Catástrofe ultravioleta",
+          "feed": "https://www.omnycontent.com/d/playlist/554539c9-b3b2-431a-9f3a-ada4006d04a0/d422d26a-b8b3-4c1f-b507-b2e20117a99d/d1a34000-0d86-4257-b229-b2e20117a9b8/podcast.rss"
+        },
+        {
+          "titulo": "Emisiones Subterráneas",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11498035_filtro_1.xml"
+        },
+        {
+          "titulo": "FUSE: A BOMB Podcast",
+          "feed": "https://feeds.megaphone.fm/LIT4470863961"
+        },
+        {
+          "titulo": "Gabinete de curiosidades",
+          "feed": "https://feedpress.me/GabineteCuriosidades"
+        },
+        {
+          "titulo": "La Trastienda",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11697297_filtro_1.xml"
+        },
+        {
+          "titulo": "Las Raras",
+          "feed": "https://rss.libsyn.com/shows/571675/destinations/4946660.xml"
+        },
+        {
+          "titulo": "Mi Vieja Quería un Abogado - Un podcast de sociología",
+          "feed": "https://anchor.fm/s/10ca01d8/podcast/rss"
+        },
+        {
+          "titulo": "Rafael López Borrego",
+          "feed": "https://anchor.fm/s/861bdc4/podcast/rss"
+        },
+        {
+          "titulo": "Solaris",
+          "feed": "https://www.omnycontent.com/d/playlist/2446592a-b80e-4d28-a4fd-ae4c0140ac11/2921567e-f175-4de4-a516-aea9010bf4de/023719ed-f781-4e05-b230-aea9010bf4f5/podcast.rss"
+        },
+        {
+          "titulo": "The Vinegar Sessions",
+          "feed": "https://www.ivoox.com/the-vinegar-sessions_fg_f1926999_filtro_1.xml"
+        }
+      ]
+    },
+    {
+      "nombre": "Entretenimiento",
+      "archivo": "entretenimiento.xml",
+      "podcasts": [
+        {
+          "titulo": "Aquí hay dragones",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1576365_filtro_1.xml"
+        },
+        {
+          "titulo": "Black Mango Podcast",
+          "feed": "https://anchor.fm/s/e0c735b8/podcast/rss"
+        },
+        {
+          "titulo": "Blum (Español)",
+          "feed": "https://www.spreaker.com/show/5580080/episodes/feed"
+        },
+        {
+          "titulo": "Campamento Krypton",
+          "feed": "https://feeds.ivoox.com/feed_fg_f167429_filtro_1.xml"
+        },
+        {
+          "titulo": "Caso 63",
+          "feed": "https://feeds.megaphone.fm/GLT1944784313"
+        },
+        {
+          "titulo": "Club de Serias",
+          "feed": "https://feeds.megaphone.fm/PMSL8211876538"
+        },
+        {
+          "titulo": "Criaturas Radiofónicas",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1700167_filtro_1.xml"
+        },
+        {
+          "titulo": "Criminopatía",
+          "feed": "https://feeds.megaphone.fm/ASCCT6415418901"
+        },
+        {
+          "titulo": "Deforme Semanal Ideal Total",
+          "feed": "https://feeds.megaphone.fm/GLT2495885586"
+        },
+        {
+          "titulo": "El Descampao",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1268956_filtro_1.xml"
+        },
+        {
+          "titulo": "El Extraño Mundo De Mica",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11105537_filtro_1.xml"
+        },
+        {
+          "titulo": "Episodios - En Franca Decadencia",
+          "feed": "https://www.ivoox.com/podcast-en-franca-decadencia_fg_f1313920_filtro_1.xml"
+        },
+        {
+          "titulo": "Gabinete de curiosidades",
+          "feed": "https://feedpress.me/GabineteCuriosidades"
+        },
+        {
+          "titulo": "La Misa del Asno",
+          "feed": "https://feeds.ivoox.com/feed_fg_f133074_filtro_1.xml"
+        },
+        {
+          "titulo": "La Trastienda",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11697297_filtro_1.xml"
+        },
+        {
+          "titulo": "Marea Nocturna",
+          "feed": "https://feeds.megaphone.fm/PMSL2392776929"
+        },
+        {
+          "titulo": "Nadie Sabe Nada",
+          "feed": "https://fapi-top.prisasd.com/podcast/playser/nadie_sabe_nada/itunestfp/podcast.xml"
+        },
+        {
+          "titulo": "Noviembre Nocturno",
+          "feed": "https://feeds.ivoox.com/feed_fg_f111421_filtro_1.xml"
+        },
+        {
+          "titulo": "Podcast de sopadepiedras",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1113351_filtro_1.xml"
+        },
+        {
+          "titulo": "Sastre y Maldonado",
+          "feed": "https://fapi-top.prisasd.com/api/v2/feed-rss/playser/sastre-y-maldonado/itunestfp"
+        },
+        {
+          "titulo": "The Wild Project",
+          "feed": "https://anchor.fm/s/115a4336c/podcast/rss"
+        }
+      ]
+    },
+    {
+      "nombre": "Youtube",
+      "archivo": "youtube.xml",
+      "podcasts": [
+        {
+          "titulo": "Bibliotequeando",
+          "feed": "https://anchor.fm/s/11091cad8/podcast/rss"
+        },
+        {
+          "titulo": "ESPURNA",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1983860_filtro_1.xml"
+        },
+        {
+          "titulo": "Fundación Contexto y Acción",
+          "feed": "https://feeds.soundcloud.com/users/soundcloud:users:128187541/sounds.rss"
+        },
+        {
+          "titulo": "monos estocásticos",
+          "feed": "https://cuonda.com/monos-estocasticos/feed"
+        },
+        {
+          "titulo": "Santiago Armesilla Podcast",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11346011_filtro_1.xml"
+        }
+      ]
+    },
+    {
+      "nombre": "Otros",
+      "archivo": "otros.xml",
+      "podcasts": [
+        {
+          "titulo": "A Ciencia Cierta",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1286369_filtro_1.xml"
+        },
+        {
+          "titulo": "La Cultureta",
+          "feed": "https://www.ondacero.es/rss/podcast/triton/mount/ATRESMEDIA_LA_CULTURETA_AOD_P/origin/fastly"
+        },
+        {
+          "titulo": "La Hora Rockdelux",
+          "feed": "https://feeds.megaphone.fm/PMSL2713037755"
+        },
+        {
+          "titulo": "La Venganza Será Terrible (oficial)",
+          "feed": "https://feeds.redcircle.com/8f7a8e07-5df8-499c-b6d5-07eac5426359"
+        },
+        {
+          "titulo": "La Órbita De Endor - podcast-",
+          "feed": "https://feeds.ivoox.com/feed_fg_f113302_filtro_1.xml"
+        },
+        {
+          "titulo": "POP! Radio Program",
+          "feed": "https://radio.securenetsystems.net/dx/podcast_rss.cfm?stationCallSign=LUXOOD&chId=2780"
+        },
+        {
+          "titulo": "Terra Firma",
+          "feed": "https://pod.cpr.org/terrafirma/"
+        },
+        {
+          "titulo": "Turbo 3",
+          "feed": "http://api.rtve.es/api/programas/60890/audios.rss"
+        }
+      ]
+    }
+  ]
+}

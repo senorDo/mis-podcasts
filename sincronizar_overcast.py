@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Actualiza listas.json a partir de tus suscripciones y listas de Overcast.
+
+Se ejecuta en tu Mac (no en GitHub):
+  1. Descarga el OPML de Overcast con tu cuenta. El correo viene de la variable
+     OVERCAST_EMAIL y la contraseña del Llavero de macOS: nunca están en el repo.
+  2. Convierte cada lista de reproducción de Overcast en una lista de listas.json.
+     Los podcasts que no estén en ninguna lista van a "Otros".
+  3. Descarta los feeds privados (Tailscale, localhost, red local) para que no
+     se publiquen.
+  4. Si algo ha cambiado, hace commit y push; GitHub regenera los feeds.
+
+Uso:
+  python3 sincronizar_overcast.py                  # descarga de Overcast y sube
+  python3 sincronizar_overcast.py --opml f.opml    # usa un OPML local
+  python3 sincronizar_overcast.py --sin-push       # solo actualiza listas.json
+"""
+import argparse
+import http.cookiejar
+import ipaddress
+import json
+import os
+import re
+import subprocess
+import sys
+import unicodedata
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+REPO = os.path.dirname(os.path.abspath(__file__))
+LISTAS = os.path.join(REPO, "listas.json")
+SERVICIO_LLAVERO = "overcast-mis-podcasts"
+LISTA_SIN_CLASIFICAR = "Otros"      # pon None para descartar los que no estén en ninguna lista
+IGNORAR_LISTAS = {"Most Recent", "All Episodes"}
+UA = "Mozilla/5.0 (Macintosh; mis-podcasts)"
+
+
+def es_privada(url):
+    host = (urllib.parse.urlparse(url).hostname or "").lower()
+    if host.endswith((".ts.net", ".local", ".lan", ".internal")) or host in ("localhost", ""):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_private or ip.is_loopback or ip.is_link_local
+    except ValueError:
+        return False
+
+
+def slug(texto):
+    t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-") or "lista"
+
+
+def descargar_opml():
+    email = os.environ.get("OVERCAST_EMAIL")
+    if not email:
+        sys.exit("Falta la variable OVERCAST_EMAIL")
+    try:
+        clave = subprocess.run(
+            ["security", "find-generic-password", "-s", SERVICIO_LLAVERO, "-a", email, "-w"],
+            check=True, capture_output=True, text=True).stdout.strip()
+    except subprocess.CalledProcessError:
+        sys.exit(f"No encuentro la contraseña en el Llavero (servicio '{SERVICIO_LLAVERO}'). Mira el README.")
+    abridor = urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    abridor.addheaders = [("User-Agent", UA)]
+    datos = urllib.parse.urlencode({"then": "podcasts", "email": email, "password": clave}).encode()
+    abridor.open("https://overcast.fm/login", datos, timeout=30).read()
+    opml = abridor.open("https://overcast.fm/account/export_opml/extended", timeout=60).read()
+    if b"<opml" not in opml[:500]:
+        sys.exit("Overcast no ha devuelto un OPML (¿contraseña incorrecta o demasiadas descargas seguidas?)")
+    return opml
+
+
+def construir_listas(opml, anteriores):
+    cuerpo = ET.fromstring(opml).find("body")
+    feeds, privados = {}, []
+    for f in cuerpo.iter("outline"):
+        if f.get("type") == "rss" and f.get("xmlUrl"):
+            titulo = f.get("title") or f.get("text") or f.get("xmlUrl")
+            if es_privada(f.get("xmlUrl")):
+                privados.append(titulo)
+                continue
+            feeds[f.get("overcastId")] = {"titulo": titulo, "feed": f.get("xmlUrl")}
+
+    previas = {l["nombre"]: l for l in anteriores}
+    listas, usados = [], set()
+    for p in cuerpo.iter("outline"):
+        nombre = p.get("title")
+        if p.get("type") != "podcast-playlist" or nombre in IGNORAR_LISTAS:
+            continue
+        excluir = set(filter(None, (p.get("excludePodcastIds") or "").split(",")))
+        ids = [i for i in (p.get("includePodcastIds") or "").split(",") if i and i not in excluir]
+        podcasts = [feeds[i] for i in ids if i in feeds]
+        usados.update(i for i in ids if i in feeds)
+        if podcasts:
+            listas.append(lista(nombre, podcasts, previas))
+
+    resto = [f for i, f in feeds.items() if i not in usados]
+    if resto and LISTA_SIN_CLASIFICAR:
+        listas.append(lista(LISTA_SIN_CLASIFICAR, resto, previas))
+    return listas, privados
+
+
+def lista(nombre, podcasts, previas):
+    previa = previas.get(nombre, {})
+    nueva = {"nombre": nombre, "archivo": previa.get("archivo") or slug(nombre) + ".xml"}
+    if previa.get("imagen"):
+        nueva["imagen"] = previa["imagen"]  # respeta la portada si la añadiste a mano
+    nueva["podcasts"] = sorted(podcasts, key=lambda x: x["titulo"].lower())
+    return nueva
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", REPO, *args], check=True, capture_output=True, text=True).stdout
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--opml", help="usar este archivo OPML en vez de descargarlo")
+    ap.add_argument("--sin-push", action="store_true", help="no hacer commit ni push")
+    a = ap.parse_args()
+
+    if not a.sin_push:
+        git("pull", "--rebase", "--quiet")
+    anteriores = []
+    if os.path.exists(LISTAS):
+        with open(LISTAS, encoding="utf-8") as f:
+            anteriores = json.load(f)["listas"]
+
+    opml = open(a.opml, "rb").read() if a.opml else descargar_opml()
+    listas, privados = construir_listas(opml, anteriores)
+    if privados:
+        print(f"Omitidos {len(privados)} feeds privados (no se publican): {', '.join(privados)}")
+
+    if listas == anteriores:
+        print("Sin cambios.")
+        return
+    with open(LISTAS, "w", encoding="utf-8") as f:
+        json.dump({"listas": listas}, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    for l in listas:
+        print(f"{l['nombre']}: {len(l['podcasts'])} podcasts")
+
+    if not a.sin_push:
+        git("add", "listas.json")
+        git("commit", "--quiet", "-m", "Sincronizar listas con Overcast")
+        git("push", "--quiet")
+        print("Subido a GitHub.")
+
+
+if __name__ == "__main__":
+    main()
