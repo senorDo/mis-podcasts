@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Plantilla: genera cada 30 min tus listas privadas (YouTube) en tu Mac.
+     Copia a ~/Library/LaunchAgents/ y cambia TU_USUARIO y TU_CODIGO. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.misPodcasts.privado</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>/Users/TU_USUARIO/mis-podcasts/generar_feeds.py</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>LISTAS</key>
+    <string>/Users/TU_USUARIO/mis-podcasts-privado/listas.json</string>
+    <key>SALIDA</key>
+    <string>/Users/TU_USUARIO/mis-podcasts-privado/web</string>
+    <key>BASE_URL</key>
+    <string>https://TU_MAC.TU_RED.ts.net/TU_CODIGO</string>
+  </dict>
+  <key>StartInterval</key>
+  <integer>1800</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/mis-podcasts-privado.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/mis-podcasts-privado.log</string>
+</dict>
+</plist>

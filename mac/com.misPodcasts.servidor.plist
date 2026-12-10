@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Plantilla: sirve ~/mis-podcasts-privado/web solo dentro del Mac (127.0.0.1:8090).
+     Tailscale lo expone únicamente bajo /TU_CODIGO. Cambia TU_USUARIO. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.misPodcasts.servidor</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>-m</string>
+    <string>http.server</string>
+    <string>8090</string>
+    <string>--bind</string>
+    <string>127.0.0.1</string>
+    <string>--directory</string>
+    <string>/Users/TU_USUARIO/mis-podcasts-privado/web</string>
+  </array>
+  <key>KeepAlive</key>
+  <true/>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardErrorPath</key>
+  <string>/tmp/mis-podcasts-servidor.log</string>
+</dict>
+</plist>
