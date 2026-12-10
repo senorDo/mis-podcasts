@@ -11,6 +11,7 @@ Feeds RSS propios, uno por lista temática, que se regeneran cada 30 minutos con
 | `.github/workflows/actualizar-feeds.yml` | Ejecuta el script cada 30 min y publica `public/` en GitHub Pages. |
 | `sincronizar_overcast.py` | (Opcional, se ejecuta en tu Mac) Rehace `listas.json` a partir de tus listas de Overcast y lo sube. |
 | `mac/com.misPodcasts.sincronizar.plist` | Plantilla para que el Mac ejecute la sincronización cada 6 horas. |
+| `mac/com.misPodcasts.privado.plist` y `mac/com.misPodcasts.servidor.plist` | (Opcional) Plantillas para generar y servir desde tu Mac las listas con feeds privados (YouTube vía vod2pod). |
 
 Todos los archivos (`listas.json`, `generar_feeds.py`, `README.md`…) van en la **raíz** del repositorio, no dentro de otra carpeta. Si no, el workflow falla.
 
@@ -70,10 +71,45 @@ Se ejecuta en tu Mac porque Overcast pide iniciar sesión para exportar. Tu corr
 
 Con la sincronización activada, no edites `listas.json` a mano: se sobrescribe con lo que haya en Overcast. Lo único que conserva es la `imagen` de cada lista.
 
+## Lista de YouTube privada, servida desde tu Mac (opcional)
+
+Tus feeds de vod2pod (`*.ts.net`) no se publican en GitHub. En su lugar, `sincronizar_overcast.py` guarda las listas de Overcast que los contienen en `~/mis-podcasts-privado/listas.json` (**fuera del repo**). Tu Mac genera con ellas `youtube.xml` cada 30 min y lo sirve por Tailscale bajo una ruta secreta. Así la lista sigue a Overcast sin aparecer en ningún sitio público.
+
+Necesitas tener hecha antes la sincronización con Overcast (apartado anterior). Cambia `TU_USUARIO` en los comandos y las plantillas.
+
+1. **Inventa tu código secreto** (es la "contraseña" de la URL; no lo compartas):
+   ```bash
+   openssl rand -hex 16
+   ```
+2. **Prepara la carpeta y genera la lista una vez**:
+   ```bash
+   mkdir -p ~/mis-podcasts-privado/web
+   ln -s . ~/mis-podcasts-privado/web/TU_CODIGO
+   cd ~/mis-podcasts && LISTAS=~/mis-podcasts-privado/listas.json SALIDA=~/mis-podcasts-privado/web python3 generar_feeds.py
+   ```
+3. **Activa las dos tareas** (servidor local y regeneración cada 30 min). Copia las plantillas, cambia `TU_USUARIO`, `TU_CODIGO` y `TU_MAC.TU_RED.ts.net` (tu dirección de Tailscale) en ellas, y cárgalas:
+   ```bash
+   cp ~/mis-podcasts/mac/com.misPodcasts.{privado,servidor}.plist ~/Library/LaunchAgents/
+   open -e ~/Library/LaunchAgents/com.misPodcasts.privado.plist ~/Library/LaunchAgents/com.misPodcasts.servidor.plist
+   launchctl load ~/Library/LaunchAgents/com.misPodcasts.servidor.plist
+   launchctl load ~/Library/LaunchAgents/com.misPodcasts.privado.plist
+   ```
+4. **Publica solo esa ruta con Tailscale**, junto a vod2pod (que sigue en la raíz):
+   ```bash
+   tailscale funnel --bg --set-path=/TU_CODIGO http://127.0.0.1:8090
+   tailscale funnel status
+   ```
+   (Si `tailscale` no se encuentra en Terminal, en la app de Tailscale: *Settings → Install CLI*.)
+   Para que la lista privada también tenga portada en mosaico, instala Pillow una vez: `/usr/bin/python3 -m pip install --user pillow`.
+5. **Suscríbete** (usa tu dirección de Tailscale, la misma que ya usas con vod2pod) en Overcast/AntennaPod/Pocket Casts a:
+   `https://TU_MAC.TU_RED.ts.net/TU_CODIGO/youtube.xml`
+
+Cuando añadas un canal de YouTube en Overcast (con su URL de vod2pod) y lo metas en tu lista "Youtube", aparecerá en este feed tras la siguiente sincronización. Igual que los vídeos, solo funciona con el Mac mini encendido.
+
 ## Seguridad (el repositorio es público)
 
 - No hay contraseñas, tokens ni correos en el repo. GitHub Actions no necesita ningún secreto.
-- `sincronizar_overcast.py` **descarta los feeds privados** (direcciones `*.ts.net` de Tailscale, `localhost`, red local), así que tu Mac mini nunca aparece en `listas.json` ni en los `.xml` publicados. Esos feeds de YouTube suscríbelos directamente en Overcast y AntennaPod, como ahora.
+- `sincronizar_overcast.py` **descarta los feeds privados** (direcciones `*.ts.net` de Tailscale, `localhost`, red local), así que tu Mac mini nunca aparece en `listas.json` ni en los `.xml` publicados. Para ellos usa la lista privada del apartado anterior.
 - Todo lo que hay en el repo y en los `.xml` es público: la lista de podcasts que escuchas.
 
 ## Cambiar listas o podcasts a mano
@@ -92,7 +128,11 @@ Si no usas la sincronización con Overcast, edita `listas.json` (en la web de Gi
 
 - Para una lista nueva, copia un bloque y cambia `nombre` y `archivo` (sin espacios ni tildes; terminado en `.xml`).
 - Un mismo podcast puede estar en varias listas.
-- Opcional: añade `"imagen": "https://…/portada.jpg"` a una lista para darle portada.
+- **Portadas:** el script elige la portada de cada lista en este orden:
+  1. Una URL en `"imagen"` dentro de la lista en `listas.json`, si la pones.
+  2. El archivo `portadas/<nombre>.jpg` (o `.png`) del repo, con el mismo nombre que el `.xml` de la lista (p. ej. `portadas/musica.jpg`). Para cambiar una portada, sustituye ese archivo.
+  3. Si no hay archivo o la imagen está dañada, un mosaico 2×2 automático con las portadas de los 4 podcasts más recientes (`MOSAICO = False` en `generar_feeds.py` lo desactiva).
+  Una lista nueva creada en Overcast usará el mosaico hasta que añadas su imagen en `portadas/`.
 
 ## Ajustes del script
 
@@ -105,7 +145,7 @@ Los títulos de los episodios llevan delante el nombre del podcast (`El sótano 
 
 ## A tener en cuenta
 
-- **Feeds de YouTube de tu Mac mini:** no se incluyen en los feeds públicos (ver *Seguridad*).
+- **Feeds de YouTube de tu Mac mini:** no se incluyen en los feeds públicos; usa la *Lista de YouTube privada*.
 - Si un feed falla en una ejecución, se salta y se reintenta en la siguiente; el resto de la lista se publica igual. El detalle queda en el registro de cada ejecución en **Actions**.
 - GitHub no garantiza la puntualidad exacta de los cron: a veces una ejecución se retrasa unos minutos.
 - GitHub desactiva los workflows programados si el repositorio pasa **60 días sin actividad**. Si ocurre, entra en **Actions** y vuelve a habilitarlo.

@@ -5,6 +5,8 @@ Descarga los feeds de cada podcast, se queda con los episodios más recientes
 y los junta en un único feed por lista dentro de la carpeta de salida.
 Solo usa la biblioteca estándar de Python (no hace falta pip install).
 """
+import hashlib
+import io
 import json
 import os
 import sys
@@ -22,6 +24,8 @@ EPISODIOS_POR_PODCAST = 10        # últimos episodios que se cogen de cada podc
 MAX_EPISODIOS_POR_LISTA = 200     # tope total por lista
 TIMEOUT = 30                      # segundos por feed
 BASE_URL = os.environ.get("BASE_URL", "")  # p. ej. https://usuario.github.io/repo
+MOSAICO = True                    # portada automática 2×2 con los 4 podcasts más recientes
+MOSAICO_LADO = 1400               # px (las apps piden entre 1400 y 3000, cuadrada)
 # -----------------------------
 
 ITUNES = "http://www.itunes.com/dtds/podcast-1.0.dtd"
@@ -104,7 +108,83 @@ def episodios_de(podcast):
     return eps[:EPISODIOS_POR_PODCAST]
 
 
-def a_rss(lista, eps):
+CARPETA_PORTADAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "portadas")
+
+
+def portada_propia(lista):
+    """Usa portadas/<nombre-de-la-lista>.jpg (o .png) del repo si existe y es una
+    imagen válida. Devuelve el nombre publicado o None para usar el mosaico."""
+    base = lista["archivo"].rsplit(".", 1)[0]
+    for ext in ("jpg", "jpeg", "png"):
+        origen = os.path.join(CARPETA_PORTADAS, f"{base}.{ext}")
+        if not os.path.isfile(origen):
+            continue
+        try:
+            datos = open(origen, "rb").read()
+            try:
+                from PIL import Image
+                Image.open(io.BytesIO(datos)).verify()
+            except ImportError:
+                if not datos.startswith((b"\xff\xd8", b"\x89PNG")):
+                    raise ValueError("no es JPG ni PNG")
+        except Exception as e:
+            print(f"  (portada {base}.{ext} no válida, uso mosaico: {e})", file=sys.stderr)
+            return None
+        huella = hashlib.sha1(datos).hexdigest()[:10]  # cambia si cambias la imagen
+        nombre = f"portadas/{base}-p{huella}.{ext}"
+        os.makedirs(os.path.join(SALIDA, "portadas"), exist_ok=True)
+        with open(os.path.join(SALIDA, nombre), "wb") as f:
+            f.write(datos)
+        return nombre
+    return None
+
+
+def crear_mosaico(lista, eps):
+    """Crea una portada 2×2 con las imágenes de los 4 podcasts más recientes
+    de la lista. Devuelve el nombre del archivo o None si no se puede."""
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:
+        print("  (sin Pillow: no se crea el mosaico; instala con: pip3 install pillow)")
+        return None
+    urls = []
+    for ep in eps:  # ya vienen ordenados del más reciente al más antiguo
+        if ep["imagen"] and ep["imagen"] not in urls:
+            urls.append(ep["imagen"])
+        if len(urls) == 4:
+            break
+    if not urls:
+        return None
+    # El nombre cambia cuando cambian las imágenes, para que las apps lo refresquen
+    huella = hashlib.sha1("|".join(urls).encode()).hexdigest()[:10]
+    nombre = f"portadas/{lista['archivo'].rsplit('.', 1)[0]}-{huella}.jpg"
+    ruta = os.path.join(SALIDA, nombre)
+    if os.path.exists(ruta):
+        return nombre
+    imagenes = []
+    for u in urls:
+        try:
+            imagenes.append(Image.open(io.BytesIO(descargar(u))).convert("RGB"))
+        except Exception as e:
+            print(f"  (imagen no disponible: {u[:60]}… {e})", file=sys.stderr)
+    if not imagenes:
+        return None
+    while len(imagenes) < 4:  # con menos de 4, se repiten
+        imagenes.append(imagenes[len(imagenes) % max(1, len(imagenes))])
+    mitad = MOSAICO_LADO // 2
+    lienzo = Image.new("RGB", (MOSAICO_LADO, MOSAICO_LADO))
+    for i, img in enumerate(imagenes[:4]):
+        lienzo.paste(ImageOps.fit(img, (mitad, mitad)), ((i % 2) * mitad, (i // 2) * mitad))
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    lienzo.save(ruta, "JPEG", quality=85)
+    base = lista["archivo"].rsplit(".", 1)[0] + "-"
+    for viejo in os.listdir(os.path.dirname(ruta)):  # borra mosaicos anteriores de esta lista
+        if viejo.startswith(base) and viejo != os.path.basename(ruta) and len(viejo) == len(base) + 14:
+            os.remove(os.path.join(os.path.dirname(ruta), viejo))
+    return nombre
+
+
+def a_rss(lista, eps, portada=None):
     url_feed = f"{BASE_URL}/{lista['archivo']}" if BASE_URL else lista["archivo"]
     ahora = format_datetime(datetime.now(timezone.utc))
     e = lambda s: escape(s or "", {'"': "&quot;"})
@@ -120,8 +200,11 @@ def a_rss(lista, eps):
         "<language>es</language>",
         f"<lastBuildDate>{ahora}</lastBuildDate>",
     ]
-    if lista.get("imagen"):
-        partes.append(f'<itunes:image href="{e(lista["imagen"])}"/>')
+    imagen = lista.get("imagen") or (f"{BASE_URL}/{portada}" if portada and BASE_URL else portada)
+    if imagen:
+        partes += [f'<itunes:image href="{e(imagen)}"/>',
+                   f"<image><url>{e(imagen)}</url><title>{e(lista['nombre'])}</title>"
+                   f"<link>{e(BASE_URL or url_feed)}</link></image>"]
     for ep in eps:
         partes += [
             "<item>",
@@ -158,8 +241,13 @@ def main():
         eps = [ep for p in lista["podcasts"] for ep in resultados.get(p["feed"], [])]
         eps.sort(key=lambda e: e["fecha"], reverse=True)
         eps = eps[:MAX_EPISODIOS_POR_LISTA]
+        portada = None
+        if not lista.get("imagen"):  # una URL puesta en listas.json tiene prioridad
+            portada = portada_propia(lista)  # 1º: portadas/<lista>.jpg del repo
+            if not portada and MOSAICO:      # 2º: mosaico automático
+                portada = crear_mosaico(lista, eps)
         with open(os.path.join(SALIDA, lista["archivo"]), "w", encoding="utf-8") as f:
-            f.write(a_rss(lista, eps))
+            f.write(a_rss(lista, eps, portada))
         indice.append((lista, len(eps)))
         print(f"→ {lista['archivo']}: {len(eps)} episodios")
 
