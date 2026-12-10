@@ -7,7 +7,8 @@ Se ejecuta en tu Mac (no en GitHub):
   2. Convierte cada lista de reproducción de Overcast en una lista de listas.json.
      Los podcasts que no estén en ninguna lista van a "Otros".
   3. Descarta los feeds privados (Tailscale, localhost, red local) para que no
-     se publiquen.
+     se publiquen. Las listas que tengan alguno se guardan aparte, fuera del
+     repo, en ~/mis-podcasts-privado/listas.json, para servirlas desde tu Mac.
   4. Si algo ha cambiado, hace commit y push; GitHub regenera los feeds.
 
 Uso:
@@ -33,6 +34,7 @@ LISTAS = os.path.join(REPO, "listas.json")
 SERVICIO_LLAVERO = "overcast-mis-podcasts"
 LISTA_SIN_CLASIFICAR = "Otros"      # pon None para descartar los que no estén en ninguna lista
 IGNORAR_LISTAS = {"Most Recent", "All Episodes"}
+PRIVADO = os.path.expanduser(os.environ.get("MIS_PODCASTS_PRIVADO", "~/mis-podcasts-privado"))
 UA = "Mozilla/5.0 (Macintosh; mis-podcasts)"
 
 
@@ -75,17 +77,15 @@ def descargar_opml():
 
 def construir_listas(opml, anteriores):
     cuerpo = ET.fromstring(opml).find("body")
-    feeds, privados = {}, []
+    feeds, privados = {}, {}
     for f in cuerpo.iter("outline"):
         if f.get("type") == "rss" and f.get("xmlUrl"):
             titulo = f.get("title") or f.get("text") or f.get("xmlUrl")
-            if es_privada(f.get("xmlUrl")):
-                privados.append(titulo)
-                continue
-            feeds[f.get("overcastId")] = {"titulo": titulo, "feed": f.get("xmlUrl")}
+            destino = privados if es_privada(f.get("xmlUrl")) else feeds
+            destino[f.get("overcastId")] = {"titulo": titulo, "feed": f.get("xmlUrl")}
 
     previas = {l["nombre"]: l for l in anteriores}
-    listas, usados = [], set()
+    listas, listas_privadas, usados, usados_priv = [], [], set(), set()
     for p in cuerpo.iter("outline"):
         nombre = p.get("title")
         if p.get("type") != "podcast-playlist" or nombre in IGNORAR_LISTAS:
@@ -96,11 +96,18 @@ def construir_listas(opml, anteriores):
         usados.update(i for i in ids if i in feeds)
         if podcasts:
             listas.append(lista(nombre, podcasts, previas))
+        priv = [privados[i] for i in ids if i in privados]
+        if priv:  # lista privada completa: sus feeds públicos + los privados
+            usados_priv.update(i for i in ids if i in privados)
+            listas_privadas.append(lista(nombre, podcasts + priv, {}))
 
     resto = [f for i, f in feeds.items() if i not in usados]
     if resto and LISTA_SIN_CLASIFICAR:
         listas.append(lista(LISTA_SIN_CLASIFICAR, resto, previas))
-    return listas, privados
+    resto_priv = [f for i, f in privados.items() if i not in usados_priv]
+    if resto_priv:
+        listas_privadas.append(lista("Otros privados", resto_priv, {}))
+    return listas, listas_privadas
 
 
 def lista(nombre, podcasts, previas):
@@ -110,6 +117,19 @@ def lista(nombre, podcasts, previas):
         nueva["imagen"] = previa["imagen"]  # respeta la portada si la añadiste a mano
     nueva["podcasts"] = sorted(podcasts, key=lambda x: x["titulo"].lower())
     return nueva
+
+
+def guardar_privadas(listas_privadas):
+    """Guarda las listas con feeds privados fuera del repo (nunca se suben)."""
+    ruta = os.path.join(PRIVADO, "listas.json")
+    if os.path.commonpath([os.path.abspath(ruta), REPO]) == REPO:
+        sys.exit("La carpeta privada no puede estar dentro del repositorio")
+    os.makedirs(PRIVADO, exist_ok=True)
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump({"listas": listas_privadas}, f, ensure_ascii=False, indent=2)
+    for l in listas_privadas:
+        n = sum(es_privada(p["feed"]) for p in l["podcasts"])
+        print(f"[privada, solo en tu Mac] {l['nombre']}: {len(l['podcasts'])} podcasts ({n} privados)")
 
 
 def git(*args):
@@ -130,9 +150,8 @@ def main():
             anteriores = json.load(f)["listas"]
 
     opml = open(a.opml, "rb").read() if a.opml else descargar_opml()
-    listas, privados = construir_listas(opml, anteriores)
-    if privados:
-        print(f"Omitidos {len(privados)} feeds privados (no se publican): {', '.join(privados)}")
+    listas, listas_privadas = construir_listas(opml, anteriores)
+    guardar_privadas(listas_privadas)
 
     if listas == anteriores:
         print("Sin cambios.")

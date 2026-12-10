@@ -16,8 +16,8 @@ from email.utils import format_datetime, parsedate_to_datetime
 from xml.sax.saxutils import escape
 
 # ---------- Ajustes ----------
-LISTAS = "listas.json"
-SALIDA = "public"                 # carpeta que se publica en GitHub Pages
+LISTAS = os.environ.get("LISTAS", "listas.json")
+SALIDA = os.environ.get("SALIDA", "public")  # carpeta que se publica
 EPISODIOS_POR_PODCAST = 10        # últimos episodios que se cogen de cada podcast
 MAX_EPISODIOS_POR_LISTA = 200     # tope total por lista
 TIMEOUT = 30                      # segundos por feed
