@@ -417,6 +417,10 @@
           "feed": "https://feeds.ivoox.com/feed_fg_f113302_filtro_1.xml"
         },
         {
+          "titulo": "Noticias",
+          "feed": "https://senordo.github.io/mis-podcasts/noticias.xml"
+        },
+        {
           "titulo": "POP! Radio Program",
           "feed": "https://radio.securenetsystems.net/dx/podcast_rss.cfm?stationCallSign=LUXOOD&chId=2780"
         },
