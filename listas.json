@@ -115,10 +115,6 @@
           "feed": "https://rss.libsyn.com/shows/571675/destinations/4946660.xml"
         },
         {
-          "titulo": "Librería Traficantes de Sueños",
-          "feed": "https://feeds.ivoox.com/feed_fg_f1169887_filtro_1.xml"
-        },
-        {
           "titulo": "Mi Vieja Quería un Abogado - Un podcast de sociología",
           "feed": "https://anchor.fm/s/10ca01d8/podcast/rss"
         },
@@ -419,6 +415,10 @@
         {
           "titulo": "La Órbita De Endor - podcast-",
           "feed": "https://feeds.ivoox.com/feed_fg_f113302_filtro_1.xml"
+        },
+        {
+          "titulo": "Librería Traficantes de Sueños",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1169887_filtro_1.xml"
         },
         {
           "titulo": "POP! Radio Program",
