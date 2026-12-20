@@ -106,6 +106,12 @@ Necesitas tener hecha antes la sincronización con Overcast (apartado anterior).
 
 Cuando añadas un canal de YouTube en Overcast (con su URL de vod2pod) y lo metas en tu lista "Youtube", aparecerá en este feed tras la siguiente sincronización. Igual que los vídeos, solo funciona con el Mac mini encendido.
 
+**Nombre de cada canal.** vod2pod llama «Videos» (o «Live streams») a todos los canales de YouTube, y Overcast copia ese título. Para que cada episodio salga como `Nombre del canal · título del vídeo`, cuando el título es genérico:
+
+- `sincronizar_overcast.py` busca el nombre real del canal en el feed público de YouTube (sin API key, a partir del ID de la lista `UU…`/`UULF…` de la URL de vod2pod) y lo guarda como `titulo` en `~/mis-podcasts-privado/listas.json`. Solo lo consulta la primera vez: después reutiliza el que ya estaba guardado.
+- `generar_feeds.py` usa ese `titulo` en lugar de «Videos» (o el autor de los episodios si vod2pod lo incluye, o vuelve a preguntar a YouTube si hiciera falta).
+- Si quieres otro nombre, cambia el `titulo` de ese canal en `~/mis-podcasts-privado/listas.json`: la sincronización lo respeta.
+
 ## Seguridad (el repositorio es público)
 
 - No hay contraseñas, tokens ni correos en el repo. GitHub Actions no necesita ningún secreto.

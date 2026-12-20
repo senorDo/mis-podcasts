@@ -10,6 +10,8 @@ import io
 import json
 import os
 import sys
+import re
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -68,6 +70,65 @@ def imagen(el):
     return (img.text or "").strip() if img is not None and img.text else ""
 
 
+# Títulos que vod2pod pone a los feeds de YouTube y que no dicen de qué canal son
+TITULOS_GENERICOS = {"", "videos", "vídeos", "live streams", "directos", "shorts",
+                     "uploads", "popular videos", "members-only videos"}
+_nombres_youtube = {}
+
+
+def es_titulo_generico(titulo):
+    t = (titulo or "").strip().lower()
+    return t in TITULOS_GENERICOS or t.startswith("uploads from ")
+
+
+def canal_youtube(url):
+    """Saca el ID del canal (UC…) de una URL de YouTube o de vod2pod, aunque
+    vaya dentro del parámetro url=. Las listas de subidas (UU…, UULF…, UULV…,
+    UUSH…) comparten los últimos 22 caracteres con el ID del canal."""
+    texto_url = urllib.parse.unquote(url)
+    m = re.search(r"(?:channel_id=|/channel/)(UC[\w-]{22})", texto_url)
+    if m:
+        return m.group(1)
+    m = re.search(r"list=(UU[\w-]{22,24})(?![\w-])", texto_url)
+    if m and len(m.group(1)) in (24, 26):
+        return "UC" + m.group(1)[-22:]
+    return None
+
+
+def nombre_youtube(url):
+    """Nombre real del canal de YouTube según su feed público (sin API key).
+    Devuelve "" si la URL no es de un canal o no se puede consultar."""
+    canal = canal_youtube(url)
+    if not canal:
+        return ""
+    if canal not in _nombres_youtube:
+        nombre = ""
+        try:
+            raiz = ET.fromstring(descargar(
+                f"https://www.youtube.com/feeds/videos.xml?channel_id={canal}"))
+            nombre = texto(raiz.find(f"{{{ATOM}}}author"), "name", ATOM) or texto(raiz, "title", ATOM)
+        except Exception as e:
+            print(f"  (no encuentro el nombre del canal {canal}: {e})", file=sys.stderr)
+        _nombres_youtube[canal] = nombre
+    return _nombres_youtube[canal]
+
+
+def nombre_real(canal, titulo, url):
+    """Nombre que se muestra delante de cada episodio. Si el feed tiene un
+    título genérico (vod2pod pone «Videos»), prueba por orden: el autor de los
+    episodios, el `titulo` de listas.json y el nombre del canal en YouTube."""
+    propio = texto(canal, "title")
+    if not es_titulo_generico(propio):
+        return propio
+    for item in canal.findall("item"):
+        autor = texto(item, "author") or texto(item, "author", ITUNES)
+        if autor and not es_titulo_generico(autor) and "@" not in autor:
+            return autor
+    if not es_titulo_generico(titulo):
+        return titulo
+    return nombre_youtube(url) or titulo or propio or url
+
+
 def episodios_de(podcast):
     """Devuelve una lista de episodios (dict) del feed de un podcast."""
     nombre, url = podcast["titulo"], podcast["feed"]
@@ -80,7 +141,7 @@ def episodios_de(podcast):
     if canal is None:
         print(f"  ✗ {nombre}: no parece un feed RSS", file=sys.stderr)
         return []
-    nombre_canal = texto(canal, "title") or nombre
+    nombre_canal = nombre_real(canal, nombre, url)
     img_canal = imagen(canal)
     eps = []
     for item in canal.findall("item"):
