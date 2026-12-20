@@ -29,6 +29,8 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
+from generar_feeds import es_titulo_generico, nombre_youtube
+
 REPO = os.path.dirname(os.path.abspath(__file__))
 LISTAS = os.path.join(REPO, "listas.json")
 SERVICIO_LLAVERO = "overcast-mis-podcasts"
@@ -75,13 +77,30 @@ def descargar_opml():
     return opml
 
 
+def nombres_privados_previos():
+    """Nombres de los feeds privados guardados la última vez (feed → título).
+    Así no se consulta YouTube en cada sincronización, y si cambias a mano un
+    `titulo` en ~/mis-podcasts-privado/listas.json, se respeta."""
+    try:
+        with open(os.path.join(PRIVADO, "listas.json"), encoding="utf-8") as f:
+            listas = json.load(f)["listas"]
+    except (OSError, ValueError, KeyError):
+        return {}
+    return {p["feed"]: p["titulo"] for l in listas for p in l["podcasts"]
+            if not es_titulo_generico(p.get("titulo"))}
+
+
 def construir_listas(opml, anteriores):
     cuerpo = ET.fromstring(opml).find("body")
     feeds, privados = {}, {}
+    previos = nombres_privados_previos()
     for f in cuerpo.iter("outline"):
         if f.get("type") == "rss" and f.get("xmlUrl"):
             titulo = f.get("title") or f.get("text") or f.get("xmlUrl")
             destino = privados if es_privada(f.get("xmlUrl")) else feeds
+            if destino is privados and es_titulo_generico(titulo):
+                # vod2pod llama «Videos» a todos los canales: busca el nombre real
+                titulo = previos.get(f.get("xmlUrl")) or nombre_youtube(f.get("xmlUrl")) or titulo
             destino[f.get("overcastId")] = {"titulo": titulo, "feed": f.get("xmlUrl")}
 
     previas = {l["nombre"]: l for l in anteriores}
