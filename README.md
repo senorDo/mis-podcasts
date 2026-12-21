@@ -107,6 +107,31 @@ Necesitas tener hecha antes la sincronización con Overcast (apartado anterior).
 
 Cuando añadas un canal de YouTube en Overcast (con su URL de vod2pod) y lo metas en tu lista "Youtube", aparecerá en este feed tras la siguiente sincronización. Igual que los vídeos, solo funciona con el Mac mini encendido.
 
+### Qué entra en `youtube.xml` (privado)
+
+Se juntan tres fuentes, sin repetir ningún feed:
+
+| Fuente | Cómo llega | Al borrarlo |
+| --- | --- | --- |
+| Podcasts normales que tengas en la lista «Youtube» de Overcast | Sincronización con Overcast | Quítalo de la lista en Overcast → desaparece en la siguiente sincronización |
+| Canales de vod2pod que tengas en esa lista de Overcast | Sincronización con Overcast | Igual: quítalo en Overcast |
+| Canales añadidos con `anadir_canal.py` | Al momento | `python3 anadir_canal.py --quitar …` |
+
+- Un feed cuenta como repetido si es la misma URL, o si es la misma lista de YouTube (`UULF…`) aunque el servidor de vod2pod sea otro (`localhost` o `*.ts.net`). Los vídeos (`UULF…`) y los directos (`UULV…`) del mismo canal son feeds distintos y entran los dos; si un mismo vídeo aparece en ambos, sale una sola vez.
+- Si un canal está a la vez en Overcast y añadido a mano, se queda aunque lo borres de Overcast.
+- El `youtube.xml` público (GitHub) solo tiene los podcasts normales; el privado tiene todo.
+
+**Si falta algo que añadiste en Overcast,** la sincronización no ha llegado a ejecutarse (va cada 6 horas) o ha fallado. Compruébalo así:
+
+```bash
+cd ~/mis-podcasts
+python3 anadir_canal.py --ver          # todo lo que hay en cada lista privada y de dónde viene
+python3 sincronizar_overcast.py        # sincroniza ya y regenera youtube.xml
+tail -n 30 /tmp/mis-podcasts-sync.log  # errores de la sincronización automática
+```
+
+Si sale `AVISO: git pull ha fallado … unstaged changes`, tienes cambios sin guardar en `~/mis-podcasts`. La lista privada se actualiza igual, pero no se sube nada a GitHub hasta que lo resuelvas (`git status`; si no quieres esos cambios, `git stash`).
+
 ### Añadir y quitar canales sin Overcast
 
 Además de añadirlos en Overcast, puedes meter un canal de YouTube directamente desde Terminal en tu Mac. Solo necesitas la dirección del canal (la que ves en YouTube al entrar en él, p. ej. `https://www.youtube.com/@nombre`):
@@ -121,7 +146,7 @@ El script averigua el canal, construye su URL de vod2pod (con la misma direcció
 Otros usos:
 
 ```bash
-python3 anadir_canal.py --ver                                         # qué canales hay y de dónde vienen ([Overcast] o [a mano])
+python3 anadir_canal.py --ver                                         # todo lo que hay en cada lista y de dónde viene
 python3 anadir_canal.py --quitar https://www.youtube.com/@nombre      # quitar un canal
 python3 anadir_canal.py https://www.youtube.com/@nombre --lista "Música"   # meterlo en otra lista privada
 python3 anadir_canal.py https://www.youtube.com/@nombre --titulo "Otro nombre"

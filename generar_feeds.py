@@ -309,7 +309,12 @@ def main():
 
     indice = []
     for lista in listas:
-        eps = [ep for p in lista["podcasts"] for ep in resultados.get(p["feed"], [])]
+        eps, vistos = [], set()
+        for p in lista["podcasts"]:
+            for ep in resultados.get(p["feed"], []):
+                if ep["guid"] not in vistos:  # mismo vídeo en dos feeds (p. ej. UU y UULF)
+                    vistos.add(ep["guid"])
+                    eps.append(ep)
         eps.sort(key=lambda e: e["fecha"], reverse=True)
         eps = eps[:MAX_EPISODIOS_POR_LISTA]
         portada = None
