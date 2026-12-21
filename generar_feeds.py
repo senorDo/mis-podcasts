@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import re
+import unicodedata
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -28,6 +29,8 @@ TIMEOUT = 30                      # segundos por feed
 BASE_URL = os.environ.get("BASE_URL", "")  # p. ej. https://usuario.github.io/repo
 MOSAICO = True                    # portada automática 2×2 con los 4 podcasts más recientes
 MOSAICO_LADO = 1400               # px (las apps piden entre 1400 y 3000, cuadrada)
+FEEDS_POR_CANAL = os.environ.get("FEEDS_POR_CANAL", "1") != "0"  # un .xml por canal de YouTube
+EPISODIOS_POR_CANAL = 50          # episodios en el feed suelto de cada canal
 # -----------------------------
 
 ITUNES = "http://www.itunes.com/dtds/podcast-1.0.dtd"
@@ -170,10 +173,11 @@ def episodios_de(podcast):
             "enc_len": enc.get("length") or "0",
             "duracion": texto(item, "duration", ITUNES),
             "imagen": imagen(item) or img_canal,
+            "imagen_canal": img_canal,
         })
     eps.sort(key=lambda e: e["fecha"], reverse=True)
     print(f"  ✓ {nombre}: {len(eps)} episodios")
-    return eps[:EPISODIOS_POR_PODCAST]
+    return eps  # todos; cada lista coge los EPISODIOS_POR_PODCAST más recientes
 
 
 CARPETA_PORTADAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "portadas")
@@ -252,8 +256,13 @@ def crear_mosaico(lista, eps):
     return nombre
 
 
-def a_rss(lista, eps, portada=None):
+def a_rss(lista, eps, portada=None, prefijo=True):
+    """RSS de una lista. Con prefijo=False (feed de un solo canal) el título de
+    cada episodio va tal cual, sin «Canal · » delante."""
     url_feed = f"{BASE_URL}/{lista['archivo']}" if BASE_URL else lista["archivo"]
+    enlace = lista.get("link") or BASE_URL or url_feed
+    descripcion = lista.get("descripcion") or (
+        f"Lista «{lista['nombre']}»: " + ", ".join(p["titulo"] for p in lista["podcasts"]))
     ahora = format_datetime(datetime.now(timezone.utc))
     e = lambda s: escape(s or "", {'"': "&quot;"})
     partes = [
@@ -261,10 +270,9 @@ def a_rss(lista, eps, portada=None):
         f'<rss version="2.0" xmlns:itunes="{ITUNES}" xmlns:atom="{ATOM}">',
         "<channel>",
         f"<title>{e(lista['nombre'])}</title>",
-        f"<link>{e(BASE_URL or url_feed)}</link>",
+        f"<link>{e(enlace)}</link>",
         f'<atom:link href="{e(url_feed)}" rel="self" type="application/rss+xml"/>',
-        f"<description>Lista «{e(lista['nombre'])}»: "
-        f"{e(', '.join(p['titulo'] for p in lista['podcasts']))}</description>",
+        f"<description>{e(descripcion)}</description>",
         "<language>es</language>",
         f"<lastBuildDate>{ahora}</lastBuildDate>",
     ]
@@ -272,14 +280,16 @@ def a_rss(lista, eps, portada=None):
     if imagen:
         partes += [f'<itunes:image href="{e(imagen)}"/>',
                    f"<image><url>{e(imagen)}</url><title>{e(lista['nombre'])}</title>"
-                   f"<link>{e(BASE_URL or url_feed)}</link></image>"]
+                   f"<link>{e(enlace)}</link></image>"]
+        if not prefijo:
+            partes.append(f"<itunes:author>{e(lista['nombre'])}</itunes:author>")
     for ep in eps:
         descripcion = ep["descripcion"]
         if ES_YOUTUBE.match(ep["link"]):  # enlace tocable al vídeo, al final de las notas
             descripcion += f'<p><a href="{e(ep["link"])}">▶ Ver el vídeo en YouTube</a></p>'
         partes += [
             "<item>",
-            f"<title>{e(ep['podcast'] + ' · ' + ep['titulo'])}</title>",
+            f"<title>{e(ep['podcast'] + ' · ' + ep['titulo'] if prefijo else ep['titulo'])}</title>",
             f'<guid isPermaLink="false">{e(ep["guid"])}</guid>',
             f"<pubDate>{format_datetime(ep['fecha'])}</pubDate>",
             f'<enclosure url="{e(ep["enc_url"])}" type="{e(ep["enc_tipo"])}" length="{e(ep["enc_len"])}"/>',
@@ -295,6 +305,118 @@ def a_rss(lista, eps, portada=None):
         partes.append("</item>")
     partes += ["</channel>", "</rss>"]
     return "\n".join(partes)
+
+
+# ---------- Un feed suelto por cada canal de YouTube ----------
+# Para suscribirte en Overcast a cada canal por separado, con su nombre real,
+# su portada y los títulos y enlaces de los vídeos (vod2pod no permite cambiarlos).
+# Se guardan en <SALIDA>/canales/<nombre-del-canal>.xml; el audio sigue saliendo de vod2pod.
+CARPETA_CANALES = "canales"
+TIPOS_LISTA = {"UULF": "videos", "UULV": "directos", "UUSH": "shorts", "UUPS": "populares", "UU": "todo"}
+
+
+def lista_youtube(url):
+    """Identificador estable del feed de YouTube: la lista de subidas (UULF…,
+    UULV…, UU…) aunque cambie la dirección del servidor de vod2pod."""
+    texto_url = urllib.parse.unquote(url)
+    m = re.search(r"list=(UU[\w-]{22,24})(?![\w-])", texto_url)
+    if m and len(m.group(1)) in (24, 26):
+        return m.group(1)
+    canal = canal_youtube(url)
+    return "UU" + canal[2:] if canal else None
+
+
+def archivo_registro():
+    """feeds-por-canal.json, junto a listas.json: qué .xml corresponde a cada
+    feed de vod2pod. Lo lee sincronizar_overcast.py para reconocer estos feeds."""
+    return os.path.join(os.path.dirname(os.path.abspath(LISTAS)), "feeds-por-canal.json")
+
+
+def leer_registro():
+    try:
+        with open(archivo_registro(), encoding="utf-8") as f:
+            return json.load(f).get("canales", {})
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def portada_youtube(canal):
+    """Foto del canal de YouTube (la de su página), sin API key. "" si no se puede."""
+    try:
+        req = urllib.request.Request(
+            f"https://www.youtube.com/channel/{canal}",
+            headers={"User-Agent": UA, "Cookie": "SOCS=CAI; CONSENT=YES+1",
+                     "Accept-Language": "es-ES,es;q=0.9"})
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            html = r.read().decode("utf-8", "ignore")
+    except Exception as e:
+        print(f"  (no encuentro la portada del canal {canal}: {e})", file=sys.stderr)
+        return ""
+    m = re.search(r'<meta property="og:image" content="([^"]+)"', html)
+    if not m:
+        return ""
+    url = m.group(1).replace("&amp;", "&")
+    return re.sub(r"=s\d+(-c)?-", r"=s1400\1-", url)  # la pide grande (Overcast quiere ≥1400 px)
+
+
+def nombre_archivo(nombre, lista_id, usados):
+    """canales/<nombre>.xml; si dos feeds del mismo canal coinciden (vídeos y
+    directos), añade el tipo: canales/<nombre>-directos.xml."""
+    base = unicodedata.normalize("NFKD", nombre).encode("ascii", "ignore").decode().lower()
+    base = re.sub(r"[^a-z0-9]+", "-", base).strip("-") or lista_id.lower()
+    tipo = TIPOS_LISTA.get(lista_id[:4], TIPOS_LISTA["UU"]) if len(lista_id) == 26 else "todo"
+    for candidato in (base, f"{base}-{tipo}", f"{base}-{lista_id[-6:].lower()}"):
+        archivo = f"{CARPETA_CANALES}/{candidato}.xml"
+        if archivo not in usados:
+            return archivo
+    return f"{CARPETA_CANALES}/{lista_id}.xml"
+
+
+def generar_feeds_por_canal(listas, resultados):
+    """Escribe un .xml por cada canal de YouTube que tenga episodios.
+    Devuelve [(nombre, archivo, n_episodios)]. Cada canal conserva su archivo
+    aunque cambie de nombre, para no romper la suscripción en Overcast."""
+    previo = leer_registro()
+    registro, usados, hechos = {}, set(), []
+    por_id = {}
+    for l in listas:
+        for p in l["podcasts"]:
+            lid = lista_youtube(p["feed"])
+            if lid and resultados.get(p["feed"]) and lid not in por_id:
+                por_id[lid] = p
+    for lid, p in por_id.items():  # primero los que ya tenían archivo
+        if previo.get(lid, {}).get("archivo"):
+            usados.add(previo[lid]["archivo"])
+    for lid, p in por_id.items():
+        eps = resultados[p["feed"]][:EPISODIOS_POR_CANAL]
+        nombre = eps[0]["podcast"]
+        if es_titulo_generico(nombre):
+            nombre = p["titulo"]
+        antes = previo.get(lid, {})
+        archivo = antes.get("archivo") or nombre_archivo(nombre, lid, usados)
+        usados.add(archivo)
+        canal = canal_youtube(p["feed"])
+        portada = antes.get("imagen") or portada_youtube(canal) or eps[0]["imagen_canal"]
+        datos = {"nombre": nombre, "archivo": archivo, "podcasts": [], "imagen": portada,
+                 "link": f"https://www.youtube.com/channel/{canal}",
+                 "descripcion": f"Canal de YouTube «{nombre}», en audio con vod2pod."}
+        ruta = os.path.join(SALIDA, archivo)
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write(a_rss(datos, eps, prefijo=False))
+        registro[lid] = {"archivo": archivo, "titulo": nombre, "feed": p["feed"],
+                         "imagen": portada if portada != eps[0]["imagen_canal"] else ""}
+        hechos.append((nombre, archivo, len(eps)))
+        print(f"→ {archivo}: {nombre}, {len(eps)} episodios")
+    # Los canales que ya no están en ninguna lista se conservan en el registro
+    # (y su .xml deja de actualizarse) para que Overcast no pierda la suscripción.
+    for lid, datos in previo.items():
+        registro.setdefault(lid, datos)
+    if registro != previo:
+        with open(archivo_registro(), "w", encoding="utf-8") as f:
+            json.dump({"canales": registro}, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    return sorted(hechos, key=lambda h: h[0].lower())
 
 
 def main():
@@ -320,7 +442,7 @@ def main():
     for lista in listas:
         eps, vistos = [], set()
         for p in lista["podcasts"]:
-            for ep in resultados.get(p["feed"], []):
+            for ep in resultados.get(p["feed"], [])[:EPISODIOS_POR_PODCAST]:
                 if ep["guid"] not in vistos:  # mismo vídeo en dos feeds (p. ej. UU y UULF)
                     vistos.add(ep["guid"])
                     eps.append(ep)
@@ -336,11 +458,17 @@ def main():
         indice.append((lista, len(eps)))
         print(f"→ {lista['archivo']}: {len(eps)} episodios")
 
+    canales = generar_feeds_por_canal(listas, resultados) if FEEDS_POR_CANAL else []
+
     # Página índice sencilla con los enlaces para suscribirse
     filas = "\n".join(
         f'<li><a href="{escape(l["archivo"])}">{escape(l["nombre"])}</a> ({n} episodios)</li>'
         for l, n in indice
     )
+    if canales:
+        filas += "</ul><h2>Canales de YouTube, uno a uno</h2><ul>" + "\n".join(
+            f'<li><a href="{escape(a)}">{escape(nombre)}</a> ({n} episodios)</li>'
+            for nombre, a, n in canales)
     with open(os.path.join(SALIDA, "index.html"), "w", encoding="utf-8") as f:
         f.write(f"""<!DOCTYPE html><html lang="es"><meta charset="utf-8">
 <title>Mis podcasts</title><body style="font-family:sans-serif;max-width:40em;margin:2em auto">

@@ -167,6 +167,20 @@ python3 anadir_canal.py https://www.youtube.com/@nombre --titulo "Otro nombre"
 
 **Enlace al vídeo.** «Go to website» en Overcast abre la web del feed (la lista), no la del vídeo. Por eso `generar_feeds.py` añade al final de las notas de cada episodio de YouTube un enlace **▶ Ver el vídeo en YouTube** que abre ese vídeo en concreto. El `<link>` de cada episodio también apunta al vídeo (vod2pod lo pone así; si faltara, se usa el `guid`, que es la misma URL).
 
+### Un feed por cada canal de YouTube (para Overcast)
+
+En las listas de Overcast cada episodio sale con la portada del podcast, así que en `youtube.xml` todos llevan la misma. Por eso tu Mac genera además **un feed suelto por cada canal**, en la misma ruta privada de Tailscale:
+
+`https://TU_MAC.TU_RED.ts.net/TU_CODIGO/canales/<nombre-del-canal>.xml`
+
+Cada uno es un podcast normal: título = nombre real del canal, portada = foto del canal, episodios con el título del vídeo (sin el nombre delante) y el enlace **▶ Ver el vídeo en YouTube** en las notas. El audio sigue saliendo de vod2pod. Tiene los últimos 50 vídeos (`EPISODIOS_POR_CANAL`).
+
+- **Las direcciones exactas** están en `https://TU_MAC.TU_RED.ts.net/TU_CODIGO/` (apartado «Canales de YouTube, uno a uno») y en el registro: `grep canales/ /tmp/mis-podcasts-privado.log`.
+- **En Overcast:** suscríbete a esos feeds sueltos, mételos en tu lista «Youtube» y quita las suscripciones antiguas de vod2pod de ese canal. Así cada episodio sale con la portada de su canal y la lista no repite nada.
+- **La sincronización los reconoce:** al encontrar un `…/canales/<canal>.xml` en Overcast, usa el feed de vod2pod que hay detrás (en el registro verás `[canal] Nombre: uso su feed de vod2pod`). El canal sigue entrando en `youtube.xml` (para AntennaPod) y no se repite aunque tengas a la vez el feed suelto y el de vod2pod.
+- La relación entre cada `.xml` y su feed de vod2pod se guarda en `~/mis-podcasts-privado/feeds-por-canal.json`. Cada canal conserva su dirección aunque cambie de nombre en YouTube, para no romper la suscripción. Si un canal tiene vídeos y directos, los directos van en `<canal>-directos.xml`.
+- Para no generarlos, pon `FEEDS_POR_CANAL` = `0` en las variables de `com.misPodcasts.privado.plist`.
+
 ## Seguridad (el repositorio es público)
 
 - No hay contraseñas, tokens ni correos en el repo. GitHub Actions no necesita ningún secreto.
@@ -201,6 +215,7 @@ Al principio de `generar_feeds.py`:
 
 - `EPISODIOS_POR_PODCAST = 10`: episodios recientes que se cogen de cada podcast.
 - `MAX_EPISODIOS_POR_LISTA = 200`: tope por lista.
+- `EPISODIOS_POR_CANAL = 50`: episodios del feed suelto de cada canal de YouTube.
 
 Los títulos de los episodios llevan delante el nombre del podcast (`El sótano · Título del episodio`) para saber de dónde viene cada uno.
 

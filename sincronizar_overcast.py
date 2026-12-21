@@ -118,6 +118,32 @@ def es_feed_propio(url, bases, archivos):
             and (es_privada(url) or host.endswith(".github.io")))
 
 
+def feeds_por_canal():
+    """Feeds sueltos de cada canal que genera tu Mac (canales/<canal>.xml) y el
+    feed de vod2pod del que sale cada uno (lo escribe generar_feeds.py)."""
+    try:
+        with open(os.path.join(PRIVADO, "feeds-por-canal.json"), encoding="utf-8") as f:
+            return {d["archivo"].lower(): d for d in json.load(f)["canales"].values() if d.get("archivo")}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return {}
+
+
+def feed_original(url, bases, canales):
+    """Si la URL es el feed suelto de un canal (…/canales/<canal>.xml), devuelve
+    {titulo, feed} del feed de vod2pod que hay detrás; si no, None. Así, al meter
+    esos feeds en tu lista «Youtube» de Overcast, el canal entra en youtube.xml
+    como siempre (y no se ignora como si fuera una de tus listas)."""
+    partes = urllib.parse.urlparse(url)
+    ruta = partes.path.lower()
+    for archivo, datos in canales.items():
+        if not ruta.endswith("/" + archivo) or partes.query:
+            continue
+        u = _sin_esquema(url)
+        if es_privada(url) or any(b and u.startswith(b + "/") for b in bases):
+            return {"titulo": datos.get("titulo") or archivo, "feed": datos["feed"]}
+    return None
+
+
 def slug(texto):
     t = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "-", t).strip("-") or "lista"
@@ -162,8 +188,14 @@ def construir_listas(opml, anteriores):
     feeds, privados = {}, {}
     previos = nombres_privados_previos()
     bases, archivos = bases_propias(), archivos_propios(anteriores)
+    canales = feeds_por_canal()
     for f in cuerpo.iter("outline"):
         if f.get("type") == "rss" and f.get("xmlUrl"):
+            original = feed_original(f.get("xmlUrl"), bases, canales)
+            if original:
+                print(f"[canal] {original['titulo']}: uso su feed de vod2pod")
+                privados[f.get("overcastId")] = original
+                continue
             if es_feed_propio(f.get("xmlUrl"), bases, archivos):
                 print(f"[ignorado] {f.get('xmlUrl')} es una de tus propias listas")
                 continue
