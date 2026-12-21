@@ -10,6 +10,7 @@ Feeds RSS propios, uno por lista temática, que se regeneran cada 30 minutos con
 | `generar_feeds.py` | Descarga los feeds y crea un `.xml` por lista en la carpeta `public/`. Solo usa Python estándar. |
 | `.github/workflows/actualizar-feeds.yml` | Ejecuta el script cada 30 min y publica `public/` en GitHub Pages. |
 | `sincronizar_overcast.py` | (Opcional, se ejecuta en tu Mac) Rehace `listas.json` a partir de tus listas de Overcast y lo sube. |
+| `anadir_canal.py` | (Opcional, se ejecuta en tu Mac) Añade o quita un canal de YouTube de tu lista privada **sin pasar por Overcast**. |
 | `mac/com.misPodcasts.sincronizar.plist` | Plantilla para que el Mac ejecute la sincronización cada 6 horas. |
 | `mac/com.misPodcasts.privado.plist` y `mac/com.misPodcasts.servidor.plist` | (Opcional) Plantillas para generar y servir desde tu Mac las listas con feeds privados (YouTube vía vod2pod). |
 
@@ -69,7 +70,7 @@ Se ejecuta en tu Mac porque Overcast pide iniciar sesión para exportar. Tu corr
    ```
    El registro queda en `/tmp/mis-podcasts-sync.log`. Para pararlo: `launchctl unload` con la misma ruta.
 
-Con la sincronización activada, no edites `listas.json` a mano: se sobrescribe con lo que haya en Overcast. Lo único que conserva es la `imagen` de cada lista.
+Con la sincronización activada, no edites `listas.json` a mano: se sobrescribe con lo que haya en Overcast. Lo único que conserva es la `imagen` de cada lista. Tampoco edites `~/mis-podcasts-privado/listas.json` para añadir canales (también se rehace): usa `anadir_canal.py` (ver *Añadir y quitar canales sin Overcast*).
 
 ## Lista de YouTube privada, servida desde tu Mac (opcional)
 
@@ -105,6 +106,32 @@ Necesitas tener hecha antes la sincronización con Overcast (apartado anterior).
    `https://TU_MAC.TU_RED.ts.net/TU_CODIGO/youtube.xml`
 
 Cuando añadas un canal de YouTube en Overcast (con su URL de vod2pod) y lo metas en tu lista "Youtube", aparecerá en este feed tras la siguiente sincronización. Igual que los vídeos, solo funciona con el Mac mini encendido.
+
+### Añadir y quitar canales sin Overcast
+
+Además de añadirlos en Overcast, puedes meter un canal de YouTube directamente desde Terminal en tu Mac. Solo necesitas la dirección del canal (la que ves en YouTube al entrar en él, p. ej. `https://www.youtube.com/@nombre`):
+
+```bash
+cd ~/mis-podcasts
+python3 anadir_canal.py https://www.youtube.com/@nombre
+```
+
+El script averigua el canal, construye su URL de vod2pod (con la misma dirección de Tailscale que ya usan tus otros canales), busca su nombre real, lo añade a la lista «Youtube» y regenera `youtube.xml` en ese momento. No hace falta tocar Overcast ni GitHub.
+
+Otros usos:
+
+```bash
+python3 anadir_canal.py --ver                                         # qué canales hay y de dónde vienen ([Overcast] o [a mano])
+python3 anadir_canal.py --quitar https://www.youtube.com/@nombre      # quitar un canal
+python3 anadir_canal.py https://www.youtube.com/@nombre --lista "Música"   # meterlo en otra lista privada
+python3 anadir_canal.py https://www.youtube.com/@nombre --titulo "Otro nombre"
+```
+
+- Los canales añadidos así se guardan en `~/mis-podcasts-privado/canales.json` (**fuera del repo**, nunca se suben). La sincronización con Overcast los respeta: los vuelve a añadir cada vez, así que no se pierden.
+- Si la lista indicada no existe aún, se crea un `.xml` nuevo con su nombre (p. ej. `--lista "Música"` → `musica.xml`), con los podcasts públicos de la lista de Overcast del mismo nombre más tus canales.
+- **Quitar:** si el canal lo añadiste con el script, `--quitar` lo elimina del todo. Si viene de Overcast, `--quitar` lo saca del feed ahora, pero volverá en la siguiente sincronización: quítalo también en Overcast (o sácalo de su lista allí).
+- Vale también la dirección de un vídeo del canal o la de `/channel/UC…`. Si no encuentra el canal, prueba con la dirección que empieza por `/@` o `/channel/`.
+- Si todavía no tienes ningún canal de vod2pod en la lista, el script no sabe tu dirección de Tailscale; dásela la primera vez: `VOD2POD=https://TU_MAC.TU_RED.ts.net python3 anadir_canal.py …`
 
 **Nombre de cada canal.** vod2pod llama «Videos» (o «Live streams») a todos los canales de YouTube, y Overcast copia ese título. Para que cada episodio salga como `Nombre del canal · título del vídeo`, cuando el título es genérico:
 
