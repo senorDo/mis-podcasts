@@ -302,6 +302,15 @@ def main():
         listas = json.load(f)["listas"]
     os.makedirs(SALIDA, exist_ok=True)
 
+    # Nunca meter una lista generada aquí dentro de otra (ni de sí misma)
+    if BASE_URL:
+        propias = {f"{BASE_URL.rstrip('/')}/{l['archivo']}".lower() for l in listas}
+        for l in listas:
+            for p in [p for p in l["podcasts"] if p["feed"].rstrip("/").lower() in propias]:
+                print(f"  (ignoro {p['feed']} en {l['archivo']}: es una de tus propias listas)",
+                      file=sys.stderr)
+                l["podcasts"].remove(p)
+
     # Descarga cada feed una sola vez aunque esté en varias listas
     urls = {p["feed"]: p for l in listas for p in l["podcasts"]}
     with ThreadPoolExecutor(max_workers=12) as pool:

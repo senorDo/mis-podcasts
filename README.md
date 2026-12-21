@@ -120,6 +120,7 @@ Se juntan tres fuentes, sin repetir ningún feed:
 - Un feed cuenta como repetido si es la misma URL, o si es la misma lista de YouTube (`UULF…`) aunque el servidor de vod2pod sea otro (`localhost` o `*.ts.net`). Los vídeos (`UULF…`) y los directos (`UULV…`) del mismo canal son feeds distintos y entran los dos; si un mismo vídeo aparece en ambos, sale una sola vez.
 - Si un canal está a la vez en Overcast y añadido a mano, se queda aunque lo borres de Overcast.
 - El `youtube.xml` público (GitHub) solo tiene los podcasts normales; el privado tiene todo.
+- **Puedes suscribirte en Overcast a tu propio `youtube.xml`** (o a cualquier otra de tus listas) sin miedo a un bucle: la sincronización reconoce tus propias listas y las ignora en todas partes (no entran en ninguna lista, ni en «Otros»). Las detecta sola por la dirección de GitHub Pages del repo, por la `BASE_URL` de `~/Library/LaunchAgents/com.misPodcasts.privado.plist` (tu `…ts.net/TU_CODIGO`) y por el nombre de los `.xml` que genera. Si sirves tus listas desde otra dirección, añádela en la variable `MIS_PODCASTS_PROPIOS` (varias separadas por comas). En el registro verás `[ignorado] … es una de tus propias listas`.
 
 **Si falta algo que añadiste en Overcast,** la sincronización no ha llegado a ejecutarse (va cada 6 horas) o ha fallado. Compruébalo así:
 
