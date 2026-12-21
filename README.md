@@ -112,6 +112,8 @@ Cuando añadas un canal de YouTube en Overcast (con su URL de vod2pod) y lo meta
 - `generar_feeds.py` usa ese `titulo` en lugar de «Videos» (o el autor de los episodios si vod2pod lo incluye, o vuelve a preguntar a YouTube si hiciera falta).
 - Si quieres otro nombre, cambia el `titulo` de ese canal en `~/mis-podcasts-privado/listas.json`: la sincronización lo respeta.
 
+**Enlace al vídeo.** «Go to website» en Overcast abre la web del feed (la lista), no la del vídeo. Por eso `generar_feeds.py` añade al final de las notas de cada episodio de YouTube un enlace **▶ Ver el vídeo en YouTube** que abre ese vídeo en concreto. El `<link>` de cada episodio también apunta al vídeo (vod2pod lo pone así; si faltara, se usa el `guid`, que es la misma URL).
+
 ## Seguridad (el repositorio es público)
 
 - No hay contraseñas, tokens ni correos en el repo. GitHub Actions no necesita ningún secreto.
