@@ -13,7 +13,7 @@ Uso:
   python3 anadir_canal.py https://www.youtube.com/@canal
   python3 anadir_canal.py https://www.youtube.com/@canal --lista "Otra lista"
   python3 anadir_canal.py --quitar https://www.youtube.com/@canal
-  python3 anadir_canal.py --ver                    # canales de tus listas privadas
+  python3 anadir_canal.py --ver                    # todo lo que hay en tus listas privadas
 """
 import argparse
 import json
@@ -23,14 +23,15 @@ import subprocess
 import sys
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 from generar_feeds import UA, canal_youtube, nombre_youtube
 from sincronizar_overcast import (CANALES, PRIVADO, REPO, es_privada, fusionar_manuales,
-                                  guardar_privadas, leer_canales, mismo_feed)
+                                  guardar_privadas, leer_canales, mismo_canal, mismo_feed,
+                                  regenerar_privada as regenerar)
 
 LISTA_POR_DEFECTO = "Youtube"
 LISTAS_PRIVADAS = os.path.join(PRIVADO, "listas.json")
-TAREA_LAUNCHD = "com.misPodcasts.privado"   # la que regenera youtube.xml
 
 
 def leer_json(ruta, clave):
@@ -94,19 +95,6 @@ def guardar_canales(canales):
         f.write("\n")
 
 
-def regenerar():
-    """Pide a launchd que regenere ya la lista privada (si la tarea está cargada)."""
-    try:
-        ok = subprocess.run(["launchctl", "kickstart", f"gui/{os.getuid()}/{TAREA_LAUNCHD}"],
-                            capture_output=True).returncode == 0
-    except OSError:
-        ok = False
-    if ok:
-        print("Regenerando youtube.xml… (registro en /tmp/mis-podcasts-privado.log)")
-    else:
-        print("Aparecerá en el feed en la próxima regeneración (cada 30 min).")
-
-
 def publicas():
     return leer_json(os.path.join(REPO, "listas.json"), "listas")
 
@@ -133,12 +121,12 @@ def quitar(direccion):
     canal = id_canal(direccion)
     feed = f"https://youtube.com/playlist?list=UULF{canal[2:]}"
     canales = leer_canales()
-    quedan = [c for c in canales if not mismo_feed(c["feed"], feed)]
+    quedan = [c for c in canales if not mismo_canal(c["feed"], feed)]
     listas = leer_json(LISTAS_PRIVADAS, "listas")
     quitados = []
     for l in listas:
         antes = len(l["podcasts"])
-        l["podcasts"] = [p for p in l["podcasts"] if not mismo_feed(p["feed"], feed)]
+        l["podcasts"] = [p for p in l["podcasts"] if not mismo_canal(p["feed"], feed)]
         if len(l["podcasts"]) < antes:
             quitados.append(l["nombre"])
     if len(quedan) == len(canales) and not quitados:
@@ -153,13 +141,26 @@ def quitar(direccion):
 
 
 def ver():
-    manuales = {c["feed"] for c in leer_canales()}
-    for l in leer_json(LISTAS_PRIVADAS, "listas"):
-        print(f"\n{l['nombre']} ({l.get('archivo', '')})")
+    """Todo lo que entra en cada lista privada y de dónde viene."""
+    manuales = [c["feed"] for c in leer_canales()]
+    listas = leer_json(LISTAS_PRIVADAS, "listas")
+    if not listas:
+        print(f"Todavía no hay listas privadas en {LISTAS_PRIVADAS}. "
+              "Ejecuta antes: python3 sincronizar_overcast.py")
+    for l in listas:
+        print(f"\n{l['nombre']} ({l.get('archivo', '')}): {len(l['podcasts'])} en total")
         for p in l["podcasts"]:
-            if es_privada(p["feed"]):
-                origen = "a mano" if p["feed"] in manuales else "Overcast"
-                print(f"  - {p['titulo']}  [{origen}]")
+            if not es_privada(p["feed"]):
+                origen = "podcast · Overcast"
+            elif any(mismo_feed(p["feed"], m) for m in manuales):
+                origen = "YouTube · a mano"
+            else:
+                origen = "YouTube · Overcast"
+            print(f"  - {p['titulo']}  [{origen}]")
+    if listas:
+        cuando = datetime.fromtimestamp(os.path.getmtime(LISTAS_PRIVADAS)).strftime("%d/%m %H:%M")
+        print(f"\nÚltima actualización de la lista privada: {cuando}. Si falta algo que "
+              "añadiste en Overcast, ejecuta: python3 sincronizar_overcast.py")
 
 
 def main():
@@ -168,7 +169,7 @@ def main():
     ap.add_argument("--lista", default=LISTA_POR_DEFECTO, help=f"lista de destino (por defecto «{LISTA_POR_DEFECTO}»)")
     ap.add_argument("--titulo", help="nombre que quieres que salga (por defecto, el del canal)")
     ap.add_argument("--quitar", action="store_true", help="quitar el canal en vez de añadirlo")
-    ap.add_argument("--ver", action="store_true", help="mostrar los canales de tus listas privadas")
+    ap.add_argument("--ver", action="store_true", help="mostrar todo lo que hay en tus listas privadas y de dónde viene")
     a = ap.parse_args()
     if a.ver:
         return ver()

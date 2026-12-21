@@ -11,7 +11,10 @@ Se ejecuta en tu Mac (no en GitHub):
      repo, en ~/mis-podcasts-privado/listas.json, para servirlas desde tu Mac.
      Ahí se añaden también los canales que hayas metido sin Overcast con
      anadir_canal.py (están en ~/mis-podcasts-privado/canales.json).
-  4. Si algo ha cambiado, hace commit y push; GitHub regenera los feeds.
+  4. Pide al Mac que regenere ya la lista privada (youtube.xml), sin esperar.
+  5. Si algo ha cambiado, hace commit y push; GitHub regenera los feeds.
+     Si git falla (p. ej. cambios sin guardar en ~/mis-podcasts), avisa pero la
+     lista privada se actualiza igualmente.
 
 Uso:
   python3 sincronizar_overcast.py                  # descarga de Overcast y sube
@@ -137,7 +140,7 @@ def lista(nombre, podcasts, previas):
     nueva = {"nombre": nombre, "archivo": previa.get("archivo") or slug(nombre) + ".xml"}
     if previa.get("imagen"):
         nueva["imagen"] = previa["imagen"]  # respeta la portada si la añadiste a mano
-    nueva["podcasts"] = sorted(podcasts, key=lambda x: x["titulo"].lower())
+    nueva["podcasts"] = sorted(sin_repetidos(podcasts), key=lambda x: x["titulo"].lower())
     return nueva
 
 
@@ -152,12 +155,44 @@ def leer_canales():
         sys.exit(f"No puedo leer {CANALES}: {e}")
 
 
+def clave_feed(url):
+    """Identifica un feed para no repetirlo aunque cambie la forma de la URL.
+    En los de YouTube/vod2pod cuenta la lista exacta (UULF… = vídeos, UULV… =
+    directos, UU… = todo), no el servidor: da igual localhost o *.ts.net.
+    En el resto, la URL sin http(s):// ni barra final."""
+    texto_url = urllib.parse.unquote(url or "").strip()
+    m = re.search(r"list=(UU[\w-]{22,24})(?![\w-])", texto_url)
+    if m and len(m.group(1)) in (24, 26):
+        return "youtube:" + m.group(1)
+    m = re.search(r"(?:channel_id=|/channel/)UC([\w-]{22})", texto_url)
+    if m:
+        return "youtube:UU" + m.group(1)   # feed del canal = lista UU… (todas las subidas)
+    return re.sub(r"^https?://", "", texto_url, flags=re.I).rstrip("/").lower()
+
+
 def mismo_feed(a, b):
-    """Dos feeds son el mismo canal si coinciden la URL o el canal de YouTube."""
-    if a == b:
+    """True si las dos URLs son el mismo feed (para no meterlo dos veces)."""
+    return clave_feed(a) == clave_feed(b)
+
+
+def mismo_canal(a, b):
+    """True si son del mismo canal de YouTube, aunque sean listas distintas
+    (vídeos y directos). Sirve para quitar un canal entero."""
+    if mismo_feed(a, b):
         return True
     ca, cb = canal_youtube(a), canal_youtube(b)
     return bool(ca) and ca == cb
+
+
+def sin_repetidos(podcasts):
+    """Quita feeds repetidos de una lista, conservando el primero."""
+    vistos, unicos = set(), []
+    for p in podcasts:
+        k = clave_feed(p["feed"])
+        if k not in vistos:
+            vistos.add(k)
+            unicos.append(p)
+    return unicos
 
 
 def fusionar_manuales(listas_privadas, publicas):
@@ -193,8 +228,31 @@ def guardar_privadas(listas_privadas):
         print(f"[privada, solo en tu Mac] {l['nombre']}: {len(l['podcasts'])} podcasts ({n} privados)")
 
 
+TAREA_PRIVADA = "com.misPodcasts.privado"   # la tarea de launchd que genera youtube.xml
+
+
+def regenerar_privada():
+    """Pide a launchd que regenere ya la lista privada (si la tarea está cargada)."""
+    try:
+        ok = subprocess.run(["launchctl", "kickstart", f"gui/{os.getuid()}/{TAREA_PRIVADA}"],
+                            capture_output=True).returncode == 0
+    except OSError:
+        ok = False
+    if ok:
+        print("Regenerando youtube.xml… (registro en /tmp/mis-podcasts-privado.log)")
+    else:
+        print("La lista privada se regenerará en su próxima pasada (cada 30 min).")
+
+
+class ErrorGit(Exception):
+    pass
+
+
 def git(*args):
-    return subprocess.run(["git", "-C", REPO, *args], check=True, capture_output=True, text=True).stdout
+    r = subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=True)
+    if r.returncode:
+        raise ErrorGit(f"git {args[0]} ha fallado: {(r.stderr or r.stdout).strip()}")
+    return r.stdout
 
 
 def main():
@@ -203,8 +261,15 @@ def main():
     ap.add_argument("--sin-push", action="store_true", help="no hacer commit ni push")
     a = ap.parse_args()
 
-    if not a.sin_push:
-        git("pull", "--rebase", "--quiet")
+    subir = not a.sin_push
+    if subir:
+        try:
+            git("pull", "--rebase", "--quiet")
+        except ErrorGit as e:
+            # No se para aquí: la lista privada no depende de GitHub
+            print(f"AVISO: {e}\n  Sigo con la lista privada, pero no subiré nada a GitHub.\n"
+                  "  Mira qué pasa con: cd ~/mis-podcasts && git status", file=sys.stderr)
+            subir = False
     anteriores = []
     if os.path.exists(LISTAS):
         with open(LISTAS, encoding="utf-8") as f:
@@ -213,9 +278,10 @@ def main():
     opml = open(a.opml, "rb").read() if a.opml else descargar_opml()
     listas, listas_privadas = construir_listas(opml, anteriores)
     guardar_privadas(fusionar_manuales(listas_privadas, listas))
+    regenerar_privada()
 
     if listas == anteriores:
-        print("Sin cambios.")
+        print("Sin cambios en las listas públicas.")
         return
     with open(LISTAS, "w", encoding="utf-8") as f:
         json.dump({"listas": listas}, f, ensure_ascii=False, indent=2)
@@ -223,11 +289,14 @@ def main():
     for l in listas:
         print(f"{l['nombre']}: {len(l['podcasts'])} podcasts")
 
-    if not a.sin_push:
-        git("add", "listas.json")
-        git("commit", "--quiet", "-m", "Sincronizar listas con Overcast")
-        git("push", "--quiet")
-        print("Subido a GitHub.")
+    if subir:
+        try:
+            git("add", "listas.json")
+            git("commit", "--quiet", "-m", "Sincronizar listas con Overcast")
+            git("push", "--quiet")
+            print("Subido a GitHub.")
+        except ErrorGit as e:
+            sys.exit(f"ERROR: {e}")
 
 
 if __name__ == "__main__":
