@@ -12,6 +12,7 @@ Se ejecuta en tu Mac. A partir de la dirección del canal en YouTube:
 Uso:
   python3 anadir_canal.py https://www.youtube.com/@canal
   python3 anadir_canal.py https://www.youtube.com/@canal --lista "Otra lista"
+  python3 anadir_canal.py https://www.youtube.com/@canal/streams   # sus directos
   python3 anadir_canal.py --quitar https://www.youtube.com/@canal
   python3 anadir_canal.py --ver                    # todo lo que hay en tus listas privadas
 """
@@ -99,11 +100,21 @@ def publicas():
     return leer_json(os.path.join(REPO, "listas.json"), "listas")
 
 
-def anadir(direccion, nombre_lista, titulo):
+def tipo_lista(direccion, directos=False):
+    """UULV (directos) si la dirección es la pestaña de directos del canal
+    (…/streams o …/live) o se pide con --directos; si no, UULF (vídeos sin Shorts)."""
+    ruta = urllib.parse.urlparse(direccion if "://" in direccion else "https://" + direccion).path
+    if directos or re.search(r"/(streams|live)/?$", ruta):
+        return "UULV"
+    return "UULF"
+
+
+def anadir(direccion, nombre_lista, titulo, directos=False):
     listas = leer_json(LISTAS_PRIVADAS, "listas")
     canal = id_canal(direccion)
-    # UULF = subidas del canal sin Shorts, igual que tus canales de Overcast
-    feed = f"{base_vod2pod(listas)}/transcodize_rss?url=https://youtube.com/playlist?list=UULF{canal[2:]}"
+    tipo = tipo_lista(direccion, directos)
+    # UULF = subidas del canal sin Shorts (como tus canales de Overcast); UULV = directos
+    feed = f"{base_vod2pod(listas)}/transcodize_rss?url=https://youtube.com/playlist?list={tipo}{canal[2:]}"
     titulo = titulo or nombre_youtube(feed) or canal
     for l in listas:
         if l["nombre"].lower() == nombre_lista.lower() and any(mismo_feed(p["feed"], feed) for p in l["podcasts"]):
@@ -113,7 +124,7 @@ def anadir(direccion, nombre_lista, titulo):
     canales.append({"lista": nombre_lista, "titulo": titulo, "feed": feed})
     guardar_canales(canales)
     guardar_privadas(fusionar_manuales(listas, publicas()))
-    print(f"Añadido «{titulo}» a «{nombre_lista}».")
+    print(f"Añadido «{titulo}»{' (directos)' if tipo == 'UULV' else ''} a «{nombre_lista}».")
     regenerar()
 
 
@@ -168,6 +179,7 @@ def main():
     ap.add_argument("canal", nargs="?", help="dirección del canal: https://www.youtube.com/@nombre")
     ap.add_argument("--lista", default=LISTA_POR_DEFECTO, help=f"lista de destino (por defecto «{LISTA_POR_DEFECTO}»)")
     ap.add_argument("--titulo", help="nombre que quieres que salga (por defecto, el del canal)")
+    ap.add_argument("--directos", action="store_true", help="añadir los directos del canal (igual que usar su dirección …/streams)")
     ap.add_argument("--quitar", action="store_true", help="quitar el canal en vez de añadirlo")
     ap.add_argument("--ver", action="store_true", help="mostrar todo lo que hay en tus listas privadas y de dónde viene")
     a = ap.parse_args()
@@ -175,7 +187,7 @@ def main():
         return ver()
     if not a.canal:
         ap.error("falta la dirección del canal")
-    quitar(a.canal) if a.quitar else anadir(a.canal, a.lista, a.titulo)
+    quitar(a.canal) if a.quitar else anadir(a.canal, a.lista, a.titulo, a.directos)
 
 
 if __name__ == "__main__":
