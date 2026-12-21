@@ -6,13 +6,16 @@ Se ejecuta en tu Mac (no en GitHub):
      OVERCAST_EMAIL y la contraseña del Llavero de macOS: nunca están en el repo.
   2. Convierte cada lista de reproducción de Overcast en una lista de listas.json.
      Los podcasts que no estén en ninguna lista van a "Otros".
-  3. Descarta los feeds privados (Tailscale, localhost, red local) para que no
+  3. Ignora tus propias listas (los .xml que genera este sistema, en GitHub o
+     en tu Mac) aunque estés suscrito a ellas en Overcast, para que ninguna
+     lista se meta dentro de sí misma ni de otra.
+  4. Descarta los feeds privados (Tailscale, localhost, red local) para que no
      se publiquen. Las listas que tengan alguno se guardan aparte, fuera del
      repo, en ~/mis-podcasts-privado/listas.json, para servirlas desde tu Mac.
      Ahí se añaden también los canales que hayas metido sin Overcast con
      anadir_canal.py (están en ~/mis-podcasts-privado/canales.json).
-  4. Pide al Mac que regenere ya la lista privada (youtube.xml), sin esperar.
-  5. Si algo ha cambiado, hace commit y push; GitHub regenera los feeds.
+  5. Pide al Mac que regenere ya la lista privada (youtube.xml), sin esperar.
+  6. Si algo ha cambiado, hace commit y push; GitHub regenera los feeds.
      Si git falla (p. ej. cambios sin guardar en ~/mis-podcasts), avisa pero la
      lista privada se actualiza igualmente.
 
@@ -26,6 +29,7 @@ import http.cookiejar
 import ipaddress
 import json
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -44,6 +48,10 @@ IGNORAR_LISTAS = {"Most Recent", "All Episodes"}
 PRIVADO = os.path.expanduser(os.environ.get("MIS_PODCASTS_PRIVADO", "~/mis-podcasts-privado"))
 CANALES = os.path.join(PRIVADO, "canales.json")   # canales añadidos sin Overcast
 UA = "Mozilla/5.0 (Macintosh; mis-podcasts)"
+# Direcciones de tus propias listas, separadas por comas (opcional: las de
+# GitHub Pages y la de tu Mac se detectan solas). Ej.: https://mac.x.ts.net/CODIGO
+PROPIOS = os.environ.get("MIS_PODCASTS_PROPIOS", "")
+PLIST_PRIVADO = os.path.expanduser("~/Library/LaunchAgents/com.misPodcasts.privado.plist")
 
 
 def es_privada(url):
@@ -55,6 +63,59 @@ def es_privada(url):
         return ip.is_private or ip.is_loopback or ip.is_link_local
     except ValueError:
         return False
+
+
+def _sin_esquema(url):
+    return re.sub(r"^https?://", "", urllib.parse.unquote(url or "").strip(), flags=re.I).rstrip("/").lower()
+
+
+def bases_propias():
+    """Direcciones bajo las que se publican tus listas:
+    - las que pongas en MIS_PODCASTS_PROPIOS,
+    - la de GitHub Pages de este repo (usuario.github.io/repo),
+    - la BASE_URL de la tarea del Mac que genera youtube.xml (…ts.net/CODIGO)."""
+    bases = [b for b in PROPIOS.split(",") if b.strip()]
+    try:
+        origen = subprocess.run(["git", "-C", REPO, "remote", "get-url", "origin"],
+                                capture_output=True, text=True).stdout.strip()
+        m = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$", origen)
+        if m:
+            bases.append(f"https://{m.group(1)}.github.io/{m.group(2)}")
+    except OSError:
+        pass
+    try:
+        with open(PLIST_PRIVADO, "rb") as f:
+            base = plistlib.load(f).get("EnvironmentVariables", {}).get("BASE_URL")
+        if base:
+            bases.append(base)
+    except (OSError, plistlib.InvalidFileException, AttributeError):
+        pass
+    return [_sin_esquema(b) for b in bases]
+
+
+def archivos_propios(anteriores=()):
+    """Nombres de los .xml que genera este sistema (públicos y privados)."""
+    nombres = {"youtube.xml"} | {l["archivo"] for l in anteriores if l.get("archivo")}
+    try:
+        with open(os.path.join(PRIVADO, "listas.json"), encoding="utf-8") as f:
+            nombres |= {l["archivo"] for l in json.load(f)["listas"] if l.get("archivo")}
+    except (OSError, ValueError, KeyError):
+        pass
+    return {n.lower() for n in nombres}
+
+
+def es_feed_propio(url, bases, archivos):
+    """True si la URL es una de tus propias listas: si te suscribes a ella en
+    Overcast, no debe volver a entrar en ninguna lista (sería un bucle)."""
+    u = _sin_esquema(url)
+    if any(b and (u == b or u.startswith(b + "/")) for b in bases):
+        return True
+    # Sin configuración: un .xml nuestro servido desde tu Mac/red local o GitHub Pages
+    partes = urllib.parse.urlparse(url)
+    host = (partes.hostname or "").lower()
+    nombre = partes.path.rsplit("/", 1)[-1].lower()
+    return (nombre in archivos and not partes.query
+            and (es_privada(url) or host.endswith(".github.io")))
 
 
 def slug(texto):
@@ -100,8 +161,12 @@ def construir_listas(opml, anteriores):
     cuerpo = ET.fromstring(opml).find("body")
     feeds, privados = {}, {}
     previos = nombres_privados_previos()
+    bases, archivos = bases_propias(), archivos_propios(anteriores)
     for f in cuerpo.iter("outline"):
         if f.get("type") == "rss" and f.get("xmlUrl"):
+            if es_feed_propio(f.get("xmlUrl"), bases, archivos):
+                print(f"[ignorado] {f.get('xmlUrl')} es una de tus propias listas")
+                continue
             titulo = f.get("title") or f.get("text") or f.get("xmlUrl")
             destino = privados if es_privada(f.get("xmlUrl")) else feeds
             if destino is privados and es_titulo_generico(titulo):
