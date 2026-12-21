@@ -129,6 +129,9 @@ def nombre_real(canal, titulo, url):
     return nombre_youtube(url) or titulo or propio or url
 
 
+ES_YOUTUBE = re.compile(r"https?://(www\.|m\.)?(youtube\.com|youtu\.be)/")
+
+
 def episodios_de(podcast):
     """Devuelve una lista de episodios (dict) del feed de un podcast."""
     nombre, url = podcast["titulo"], podcast["feed"]
@@ -151,12 +154,16 @@ def episodios_de(podcast):
         d = fecha(texto(item, "pubDate"))
         if d is None:
             continue
+        link = texto(item, "link")
+        guid = texto(item, "guid")
+        if not link and ES_YOUTUBE.match(guid):
+            link = guid  # vod2pod usa la URL del vídeo como guid
         eps.append({
             "podcast": nombre_canal,
             "titulo": texto(item, "title") or "(sin título)",
             "fecha": d,
-            "guid": texto(item, "guid") or enc.get("url"),
-            "link": texto(item, "link"),
+            "guid": guid or enc.get("url"),
+            "link": link,
             "descripcion": texto(item, "encoded", CONTENT) or texto(item, "description"),
             "enc_url": enc.get("url"),
             "enc_tipo": enc.get("type") or "audio/mpeg",
@@ -267,13 +274,16 @@ def a_rss(lista, eps, portada=None):
                    f"<image><url>{e(imagen)}</url><title>{e(lista['nombre'])}</title>"
                    f"<link>{e(BASE_URL or url_feed)}</link></image>"]
     for ep in eps:
+        descripcion = ep["descripcion"]
+        if ES_YOUTUBE.match(ep["link"]):  # enlace tocable al vídeo, al final de las notas
+            descripcion += f'<p><a href="{e(ep["link"])}">▶ Ver el vídeo en YouTube</a></p>'
         partes += [
             "<item>",
             f"<title>{e(ep['podcast'] + ' · ' + ep['titulo'])}</title>",
             f'<guid isPermaLink="false">{e(ep["guid"])}</guid>',
             f"<pubDate>{format_datetime(ep['fecha'])}</pubDate>",
             f'<enclosure url="{e(ep["enc_url"])}" type="{e(ep["enc_tipo"])}" length="{e(ep["enc_len"])}"/>',
-            f"<description>{e(ep['descripcion'])}</description>",
+            f"<description>{e(descripcion)}</description>",
             f"<itunes:author>{e(ep['podcast'])}</itunes:author>",
         ]
         if ep["link"]:
