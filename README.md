@@ -151,11 +151,13 @@ python3 anadir_canal.py --ver                                         # todo lo 
 python3 anadir_canal.py --quitar https://www.youtube.com/@nombre      # quitar un canal
 python3 anadir_canal.py https://www.youtube.com/@nombre --lista "Música"   # meterlo en otra lista privada
 python3 anadir_canal.py https://www.youtube.com/@nombre --titulo "Otro nombre"
+python3 anadir_canal.py https://www.youtube.com/@nombre/streams        # sus directos (o añade --directos)
 ```
 
 - Los canales añadidos así se guardan en `~/mis-podcasts-privado/canales.json` (**fuera del repo**, nunca se suben). La sincronización con Overcast los respeta: los vuelve a añadir cada vez, así que no se pierden.
 - Si la lista indicada no existe aún, se crea un `.xml` nuevo con su nombre (p. ej. `--lista "Música"` → `musica.xml`), con los podcasts públicos de la lista de Overcast del mismo nombre más tus canales.
 - **Quitar:** si el canal lo añadiste con el script, `--quitar` lo elimina del todo. Si viene de Overcast, `--quitar` lo saca del feed ahora, pero volverá en la siguiente sincronización: quítalo también en Overcast (o sácalo de su lista allí).
+- **Directos:** si la dirección acaba en `/streams` (la pestaña «En directo» del canal) o usas `--directos`, se añaden los directos (`UULV…`) en vez de los vídeos (`UULF…`). Si quieres las dos cosas, añade el canal dos veces, una con cada dirección; cada una tendrá su propio feed suelto.
 - Vale también la dirección de un vídeo del canal o la de `/channel/UC…`. Si no encuentra el canal, prueba con la dirección que empieza por `/@` o `/channel/`.
 - Si todavía no tienes ningún canal de vod2pod en la lista, el script no sabe tu dirección de Tailscale; dásela la primera vez: `VOD2POD=https://TU_MAC.TU_RED.ts.net python3 anadir_canal.py …`
 
