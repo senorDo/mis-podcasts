@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Añade (o quita) un canal de YouTube a tu lista privada sin pasar por Overcast.
+
+Se ejecuta en tu Mac. A partir de la dirección del canal en YouTube:
+  1. Averigua el ID del canal (UC…) y construye la URL de vod2pod, con la misma
+     dirección de Tailscale que ya usan tus otros canales.
+  2. Busca el nombre real del canal.
+  3. Lo guarda en ~/mis-podcasts-privado/canales.json (fuera del repo), que
+     sincronizar_overcast.py respeta y fusiona en cada sincronización.
+  4. Lo añade ya a ~/mis-podcasts-privado/listas.json y regenera youtube.xml.
+
+Uso:
+  python3 anadir_canal.py https://www.youtube.com/@canal
+  python3 anadir_canal.py https://www.youtube.com/@canal --lista "Otra lista"
+  python3 anadir_canal.py --quitar https://www.youtube.com/@canal
+  python3 anadir_canal.py --ver                    # canales de tus listas privadas
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+
+from generar_feeds import UA, canal_youtube, nombre_youtube
+from sincronizar_overcast import (CANALES, PRIVADO, REPO, es_privada, fusionar_manuales,
+                                  guardar_privadas, leer_canales, mismo_feed)
+
+LISTA_POR_DEFECTO = "Youtube"
+LISTAS_PRIVADAS = os.path.join(PRIVADO, "listas.json")
+TAREA_LAUNCHD = "com.misPodcasts.privado"   # la que regenera youtube.xml
+
+
+def leer_json(ruta, clave):
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            return json.load(f)[clave]
+    except FileNotFoundError:
+        return []
+
+
+def id_canal(texto):
+    """ID del canal (UC…) a partir de casi cualquier dirección de YouTube:
+    /@nombre, /channel/UC…, /c/…, /user/…, un vídeo o una URL de vod2pod."""
+    texto = texto.strip()
+    if re.fullmatch(r"UC[\w-]{22}", texto):
+        return texto
+    if texto.startswith("@"):
+        texto = "https://www.youtube.com/" + texto
+    if not texto.startswith("http"):
+        texto = "https://" + texto
+    directo = canal_youtube(texto)
+    if directo:
+        return directo
+    if not re.match(r"https?://([\w-]+\.)?(youtube\.com|youtu\.be)/", texto):
+        sys.exit(f"No parece una dirección de YouTube: {texto}")
+    try:
+        # La cookie evita la página de consentimiento de cookies de YouTube en Europa
+        req = urllib.request.Request(texto, headers={"User-Agent": UA, "Cookie": "SOCS=CAI; CONSENT=YES+1",
+                                                     "Accept-Language": "es-ES,es;q=0.9"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            html = r.read().decode("utf-8", "ignore")
+    except Exception as e:
+        sys.exit(f"No puedo abrir {texto}: {e}")
+    for patron in (r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"',
+                   r'"externalId":"(UC[\w-]{22})"',
+                   r'"channelId":"(UC[\w-]{22})"'):
+        m = re.search(patron, html)
+        if m:
+            return m.group(1)
+    sys.exit("No encuentro el canal en esa página. Prueba con la dirección del canal "
+             "(https://www.youtube.com/@nombre o /channel/UC…).")
+
+
+def base_vod2pod(listas):
+    """Dirección de vod2pod: la variable VOD2POD o la de tus canales actuales."""
+    if os.environ.get("VOD2POD"):
+        return os.environ["VOD2POD"].rstrip("/")
+    for l in listas:
+        for p in l["podcasts"]:
+            if es_privada(p["feed"]) and "transcodize_rss" in p["feed"]:
+                u = urllib.parse.urlparse(p["feed"])
+                return f"{u.scheme}://{u.netloc}"
+    sys.exit("No sé la dirección de vod2pod. Pásala una vez así:\n"
+             "  VOD2POD=https://TU_MAC.TU_RED.ts.net python3 anadir_canal.py …")
+
+
+def guardar_canales(canales):
+    os.makedirs(PRIVADO, exist_ok=True)
+    with open(CANALES, "w", encoding="utf-8") as f:
+        json.dump({"canales": canales}, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def regenerar():
+    """Pide a launchd que regenere ya la lista privada (si la tarea está cargada)."""
+    try:
+        ok = subprocess.run(["launchctl", "kickstart", f"gui/{os.getuid()}/{TAREA_LAUNCHD}"],
+                            capture_output=True).returncode == 0
+    except OSError:
+        ok = False
+    if ok:
+        print("Regenerando youtube.xml… (registro en /tmp/mis-podcasts-privado.log)")
+    else:
+        print("Aparecerá en el feed en la próxima regeneración (cada 30 min).")
+
+
+def publicas():
+    return leer_json(os.path.join(REPO, "listas.json"), "listas")
+
+
+def anadir(direccion, nombre_lista, titulo):
+    listas = leer_json(LISTAS_PRIVADAS, "listas")
+    canal = id_canal(direccion)
+    # UULF = subidas del canal sin Shorts, igual que tus canales de Overcast
+    feed = f"{base_vod2pod(listas)}/transcodize_rss?url=https://youtube.com/playlist?list=UULF{canal[2:]}"
+    titulo = titulo or nombre_youtube(feed) or canal
+    for l in listas:
+        if l["nombre"].lower() == nombre_lista.lower() and any(mismo_feed(p["feed"], feed) for p in l["podcasts"]):
+            print(f"«{titulo}» ya estaba en «{l['nombre']}»; lo guardo también como canal "
+                  "añadido a mano, así se queda aunque lo quites de Overcast.")
+    canales = [c for c in leer_canales() if not mismo_feed(c["feed"], feed)]
+    canales.append({"lista": nombre_lista, "titulo": titulo, "feed": feed})
+    guardar_canales(canales)
+    guardar_privadas(fusionar_manuales(listas, publicas()))
+    print(f"Añadido «{titulo}» a «{nombre_lista}».")
+    regenerar()
+
+
+def quitar(direccion):
+    canal = id_canal(direccion)
+    feed = f"https://youtube.com/playlist?list=UULF{canal[2:]}"
+    canales = leer_canales()
+    quedan = [c for c in canales if not mismo_feed(c["feed"], feed)]
+    listas = leer_json(LISTAS_PRIVADAS, "listas")
+    quitados = []
+    for l in listas:
+        antes = len(l["podcasts"])
+        l["podcasts"] = [p for p in l["podcasts"] if not mismo_feed(p["feed"], feed)]
+        if len(l["podcasts"]) < antes:
+            quitados.append(l["nombre"])
+    if len(quedan) == len(canales) and not quitados:
+        sys.exit("Ese canal no está en ninguna lista privada.")
+    guardar_canales(quedan)
+    guardar_privadas([l for l in listas if l["podcasts"]])
+    print(f"Quitado de: {', '.join(quitados) or 'canales.json'}.")
+    if len(quedan) == len(canales):
+        print("Ojo: ese canal viene de Overcast. Quítalo también de Overcast (o de su lista "
+              "allí); si no, volverá en la próxima sincronización.")
+    regenerar()
+
+
+def ver():
+    manuales = {c["feed"] for c in leer_canales()}
+    for l in leer_json(LISTAS_PRIVADAS, "listas"):
+        print(f"\n{l['nombre']} ({l.get('archivo', '')})")
+        for p in l["podcasts"]:
+            if es_privada(p["feed"]):
+                origen = "a mano" if p["feed"] in manuales else "Overcast"
+                print(f"  - {p['titulo']}  [{origen}]")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Añade o quita canales de YouTube de tu lista privada.")
+    ap.add_argument("canal", nargs="?", help="dirección del canal: https://www.youtube.com/@nombre")
+    ap.add_argument("--lista", default=LISTA_POR_DEFECTO, help=f"lista de destino (por defecto «{LISTA_POR_DEFECTO}»)")
+    ap.add_argument("--titulo", help="nombre que quieres que salga (por defecto, el del canal)")
+    ap.add_argument("--quitar", action="store_true", help="quitar el canal en vez de añadirlo")
+    ap.add_argument("--ver", action="store_true", help="mostrar los canales de tus listas privadas")
+    a = ap.parse_args()
+    if a.ver:
+        return ver()
+    if not a.canal:
+        ap.error("falta la dirección del canal")
+    quitar(a.canal) if a.quitar else anadir(a.canal, a.lista, a.titulo)
+
+
+if __name__ == "__main__":
+    main()

@@ -9,6 +9,8 @@ Se ejecuta en tu Mac (no en GitHub):
   3. Descarta los feeds privados (Tailscale, localhost, red local) para que no
      se publiquen. Las listas que tengan alguno se guardan aparte, fuera del
      repo, en ~/mis-podcasts-privado/listas.json, para servirlas desde tu Mac.
+     Ahí se añaden también los canales que hayas metido sin Overcast con
+     anadir_canal.py (están en ~/mis-podcasts-privado/canales.json).
   4. Si algo ha cambiado, hace commit y push; GitHub regenera los feeds.
 
 Uso:
@@ -29,7 +31,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 
-from generar_feeds import es_titulo_generico, nombre_youtube
+from generar_feeds import canal_youtube, es_titulo_generico, nombre_youtube
 
 REPO = os.path.dirname(os.path.abspath(__file__))
 LISTAS = os.path.join(REPO, "listas.json")
@@ -37,6 +39,7 @@ SERVICIO_LLAVERO = "overcast-mis-podcasts"
 LISTA_SIN_CLASIFICAR = "Otros"      # pon None para descartar los que no estén en ninguna lista
 IGNORAR_LISTAS = {"Most Recent", "All Episodes"}
 PRIVADO = os.path.expanduser(os.environ.get("MIS_PODCASTS_PRIVADO", "~/mis-podcasts-privado"))
+CANALES = os.path.join(PRIVADO, "canales.json")   # canales añadidos sin Overcast
 UA = "Mozilla/5.0 (Macintosh; mis-podcasts)"
 
 
@@ -138,6 +141,45 @@ def lista(nombre, podcasts, previas):
     return nueva
 
 
+def leer_canales():
+    """Canales añadidos a mano con anadir_canal.py (lista → título + feed)."""
+    try:
+        with open(CANALES, encoding="utf-8") as f:
+            return json.load(f)["canales"]
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError, KeyError) as e:
+        sys.exit(f"No puedo leer {CANALES}: {e}")
+
+
+def mismo_feed(a, b):
+    """Dos feeds son el mismo canal si coinciden la URL o el canal de YouTube."""
+    if a == b:
+        return True
+    ca, cb = canal_youtube(a), canal_youtube(b)
+    return bool(ca) and ca == cb
+
+
+def fusionar_manuales(listas_privadas, publicas):
+    """Añade a las listas privadas los canales de canales.json que no estén ya.
+    Si la lista no existe (p. ej. aún no hay ningún canal suyo en Overcast), la
+    crea partiendo de los podcasts públicos de la lista con el mismo nombre."""
+    por_nombre = {l["nombre"].lower(): l for l in listas_privadas}
+    previas = {l["nombre"].lower(): l for l in publicas}
+    for c in leer_canales():
+        nombre = c.get("lista") or "Youtube"
+        l = por_nombre.get(nombre.lower())
+        if l is None:
+            base = previas.get(nombre.lower(), {})
+            l = lista(base.get("nombre", nombre), list(base.get("podcasts", [])), {base.get("nombre", nombre): base})
+            listas_privadas.append(l)
+            por_nombre[nombre.lower()] = l
+        if not any(mismo_feed(p["feed"], c["feed"]) for p in l["podcasts"]):
+            l["podcasts"].append({"titulo": c["titulo"], "feed": c["feed"]})
+            l["podcasts"].sort(key=lambda x: x["titulo"].lower())
+    return listas_privadas
+
+
 def guardar_privadas(listas_privadas):
     """Guarda las listas con feeds privados fuera del repo (nunca se suben)."""
     ruta = os.path.join(PRIVADO, "listas.json")
@@ -170,7 +212,7 @@ def main():
 
     opml = open(a.opml, "rb").read() if a.opml else descargar_opml()
     listas, listas_privadas = construir_listas(opml, anteriores)
-    guardar_privadas(listas_privadas)
+    guardar_privadas(fusionar_manuales(listas_privadas, listas))
 
     if listas == anteriores:
         print("Sin cambios.")
