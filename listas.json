@@ -79,6 +79,10 @@
           "feed": "https://anchor.fm/s/35b984c8/podcast/rss"
         },
         {
+          "titulo": "Bibliotequeando",
+          "feed": "https://anchor.fm/s/11091cad8/podcast/rss"
+        },
+        {
           "titulo": "Catástrofe ultravioleta",
           "feed": "https://www.omnycontent.com/d/playlist/554539c9-b3b2-431a-9f3a-ada4006d04a0/d422d26a-b8b3-4c1f-b507-b2e20117a99d/d1a34000-0d86-4257-b229-b2e20117a9b8/podcast.rss"
         },
@@ -103,6 +107,14 @@
           "feed": "https://feeds.ivoox.com/feed_fg_f11498035_filtro_1.xml"
         },
         {
+          "titulo": "ESPURNA",
+          "feed": "https://feeds.ivoox.com/feed_fg_f1983860_filtro_1.xml"
+        },
+        {
+          "titulo": "Fundación Contexto y Acción",
+          "feed": "https://feeds.soundcloud.com/users/soundcloud:users:128187541/sounds.rss"
+        },
+        {
           "titulo": "La mecánica del caracol",
           "feed": "https://guau.eus/series/1447/rss.xml"
         },
@@ -119,6 +131,10 @@
           "feed": "https://anchor.fm/s/10ca01d8/podcast/rss"
         },
         {
+          "titulo": "monos estocásticos",
+          "feed": "https://cuonda.com/monos-estocasticos/feed"
+        },
+        {
           "titulo": "No es el fin del mundo",
           "feed": "https://feeds.megaphone.fm/EOM2256929256"
         },
@@ -129,6 +145,10 @@
         {
           "titulo": "Punzadas Sonoras",
           "feed": "https://feeds.megaphone.fm/PMSL3601016455"
+        },
+        {
+          "titulo": "Santiago Armesilla Podcast",
+          "feed": "https://feeds.ivoox.com/feed_fg_f11346011_filtro_1.xml"
         },
         {
           "titulo": "Solaris",
@@ -363,32 +383,6 @@
         {
           "titulo": "The Wild Project",
           "feed": "https://anchor.fm/s/115a4336c/podcast/rss"
-        }
-      ]
-    },
-    {
-      "nombre": "Youtube",
-      "archivo": "youtube.xml",
-      "podcasts": [
-        {
-          "titulo": "Bibliotequeando",
-          "feed": "https://anchor.fm/s/11091cad8/podcast/rss"
-        },
-        {
-          "titulo": "ESPURNA",
-          "feed": "https://feeds.ivoox.com/feed_fg_f1983860_filtro_1.xml"
-        },
-        {
-          "titulo": "Fundación Contexto y Acción",
-          "feed": "https://feeds.soundcloud.com/users/soundcloud:users:128187541/sounds.rss"
-        },
-        {
-          "titulo": "monos estocásticos",
-          "feed": "https://cuonda.com/monos-estocasticos/feed"
-        },
-        {
-          "titulo": "Santiago Armesilla Podcast",
-          "feed": "https://feeds.ivoox.com/feed_fg_f11346011_filtro_1.xml"
         }
       ]
     },
