@@ -406,7 +406,9 @@ def generar_feeds_por_canal(listas, resultados):
             f.write(a_rss(datos, eps, prefijo=False))
         registro[lid] = {"archivo": archivo, "titulo": nombre, "feed": p["feed"],
                          "imagen": portada if portada != eps[0]["imagen_canal"] else ""}
-        hechos.append((nombre, archivo, len(eps)))
+        tipo = TIPOS_LISTA.get(lid[:4]) if len(lid) == 26 else None
+        etiqueta = nombre + (f" ({tipo})" if tipo in ("directos", "shorts", "populares") else "")
+        hechos.append((etiqueta, archivo, len(eps)))
         print(f"→ {archivo}: {nombre}, {len(eps)} episodios")
     # Los canales que ya no están en ninguna lista se conservan en el registro
     # (y su .xml deja de actualizarse) para que Overcast no pierda la suscripción.
@@ -460,21 +462,31 @@ def main():
 
     canales = generar_feeds_por_canal(listas, resultados) if FEEDS_POR_CANAL else []
 
-    # Página índice sencilla con los enlaces para suscribirse
-    filas = "\n".join(
-        f'<li><a href="{escape(l["archivo"])}">{escape(l["nombre"])}</a> ({n} episodios)</li>'
-        for l, n in indice
-    )
+    # Página índice con los enlaces para suscribirse. Los enlaces son completos
+    # (con BASE_URL): si la página se abre sin barra final (…/CODIGO), un enlace
+    # relativo perdería /CODIGO y no llevaría a ningún sitio.
+    base = BASE_URL.rstrip("/")
+    enlace = lambda archivo: f"{base}/{archivo}" if base else archivo
+
+    def fila(nombre, archivo, n):
+        url = escape(enlace(archivo), {'"': "&quot;"})
+        return (f'<li><a href="{url}">{escape(nombre)}</a> <small>({n} episodios)</small><br>'
+                f'<code style="user-select:all;font-size:.85em">{escape(enlace(archivo))}</code></li>')
+
+    estilo = "margin:.2em 0 1em"
+    cuerpo = ("<h1>Mis listas de podcasts</h1>"
+              f"<p>Copia el enlace de una lista y añádelo en AntennaPod.</p><ul>"
+              + "\n".join(fila(l["nombre"], l["archivo"], n) for l, n in indice) + "</ul>")
     if canales:
-        filas += "</ul><h2>Canales de YouTube, uno a uno</h2><ul>" + "\n".join(
-            f'<li><a href="{escape(a)}">{escape(nombre)}</a> ({n} episodios)</li>'
-            for nombre, a, n in canales)
+        cuerpo += ("<h2>Canales de YouTube, uno a uno</h2>"
+                   f"<p style=\"{estilo}\">Para Overcast: suscríbete a cada canal y mételo en tu lista «Youtube».</p><ul>"
+                   + "\n".join(fila(*c) for c in canales) + "</ul>")
     with open(os.path.join(SALIDA, "index.html"), "w", encoding="utf-8") as f:
         f.write(f"""<!DOCTYPE html><html lang="es"><meta charset="utf-8">
-<title>Mis podcasts</title><body style="font-family:sans-serif;max-width:40em;margin:2em auto">
-<h1>Mis listas de podcasts</h1><p>Copia el enlace de una lista y añádelo en Overcast o AntennaPod.</p>
-<ul>{filas}</ul><p><small>Actualizado: {format_datetime(datetime.now(timezone.utc))}</small></p></body></html>""")
-
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis podcasts</title><body style="font-family:sans-serif;max-width:40em;margin:2em auto;padding:0 1em;line-height:1.4">
+{cuerpo}
+<p><small>Actualizado: {format_datetime(datetime.now(timezone.utc))}</small></p></body></html>""")
 
 if __name__ == "__main__":
     main()
